@@ -1,5 +1,7 @@
 import type {
   CaptureMode,
+  EvaluationRunStatus,
+  EvaluatorConfig,
   JsonObject,
   JsonValue,
   SideEffectHint,
@@ -9,6 +11,7 @@ import type {
   TraceStatus,
 } from '@evalloom/contracts';
 import {
+  boolean,
   doublePrecision,
   index,
   integer,
@@ -151,10 +154,126 @@ export const spansTable = pgTable(
   ]
 );
 
+export const datasetsTable = pgTable(
+  'datasets',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projectsTable.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
+    version: text('version').notNull().default('1.0.0'),
+    tags: jsonb('tags').$type<string[]>().notNull().default([]),
+    metadata: jsonb('metadata').$type<JsonObject>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('datasets_project_name_version_uq').on(table.projectId, table.name, table.version),
+    index('datasets_project_id_idx').on(table.projectId),
+  ]
+);
+
+export const datasetItemsTable = pgTable(
+  'dataset_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    datasetId: uuid('dataset_id')
+      .notNull()
+      .references(() => datasetsTable.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projectsTable.id, { onDelete: 'cascade' }),
+    input: jsonb('input').$type<JsonValue>().notNull(),
+    expectedOutput: jsonb('expected_output').$type<JsonValue | null>(),
+    expectedToolCalls: jsonb('expected_tool_calls').$type<string[]>().notNull().default([]),
+    context: jsonb('context').$type<JsonValue | null>(),
+    scenario: text('scenario'),
+    tags: jsonb('tags').$type<string[]>().notNull().default([]),
+    metadata: jsonb('metadata').$type<JsonObject>().notNull().default({}),
+    sourceTraceId: uuid('source_trace_id').references(() => tracesTable.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('dataset_items_dataset_id_idx').on(table.datasetId, table.createdAt),
+    index('dataset_items_project_id_idx').on(table.projectId),
+  ]
+);
+
+export const evaluationRunsTable = pgTable(
+  'evaluation_runs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projectsTable.id, { onDelete: 'cascade' }),
+    datasetId: uuid('dataset_id')
+      .notNull()
+      .references(() => datasetsTable.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    status: text('status').$type<EvaluationRunStatus>().notNull().default('completed'),
+    agentName: text('agent_name'),
+    agentVersion: text('agent_version'),
+    provider: text('provider'),
+    model: text('model'),
+    promptVersion: text('prompt_version'),
+    isBaseline: boolean('is_baseline').notNull().default(false),
+    totalItems: integer('total_items').notNull().default(0),
+    totalEvaluations: integer('total_evaluations').notNull().default(0),
+    passedEvaluations: integer('passed_evaluations').notNull().default(0),
+    passRate: doublePrecision('pass_rate').notNull().default(0),
+    avgScore: doublePrecision('avg_score').notNull().default(0),
+    avgDurationMs: doublePrecision('avg_duration_ms').notNull().default(0),
+    totalEstimatedCostUsd: doublePrecision('total_estimated_cost_usd').notNull().default(0),
+    evaluators: jsonb('evaluators').$type<EvaluatorConfig[]>().notNull().default([]),
+    metadata: jsonb('metadata').$type<JsonObject>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('evaluation_runs_project_created_idx').on(table.projectId, table.createdAt),
+    index('evaluation_runs_dataset_idx').on(table.datasetId, table.createdAt),
+  ]
+);
+
+export const evaluationResultsTable = pgTable(
+  'evaluation_results',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => evaluationRunsTable.id, { onDelete: 'cascade' }),
+    datasetItemId: uuid('dataset_item_id')
+      .notNull()
+      .references(() => datasetItemsTable.id, { onDelete: 'cascade' }),
+    traceId: uuid('trace_id').references(() => tracesTable.id, { onDelete: 'set null' }),
+    evaluatorName: text('evaluator_name').notNull(),
+    evaluatorType: text('evaluator_type').notNull(),
+    evaluatorVersion: text('evaluator_version').notNull(),
+    passed: boolean('passed').notNull(),
+    score: doublePrecision('score').notNull(),
+    reason: text('reason').notNull(),
+    durationMs: integer('duration_ms').notNull().default(0),
+    estimatedCostUsd: doublePrecision('estimated_cost_usd').notNull().default(0),
+    details: jsonb('details').$type<JsonObject>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('evaluation_results_run_id_idx').on(table.runId),
+    index('evaluation_results_item_id_idx').on(table.datasetItemId),
+  ]
+);
+
 export const schema = {
   projectsTable,
   apiKeysTable,
   agentsTable,
   tracesTable,
   spansTable,
+  datasetsTable,
+  datasetItemsTable,
+  evaluationRunsTable,
+  evaluationResultsTable,
 };

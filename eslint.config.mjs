@@ -39,8 +39,12 @@ export default tseslint.config(
               onlyDependOnLibsWithTags: [],
             },
             {
-              sourceTag: 'scope:core',
+              sourceTag: 'scope:evaluations',
               onlyDependOnLibsWithTags: ['scope:contracts'],
+            },
+            {
+              sourceTag: 'scope:core',
+              onlyDependOnLibsWithTags: ['scope:contracts', 'scope:evaluations'],
             },
             {
               sourceTag: 'scope:persistence',
@@ -51,6 +55,7 @@ export default tseslint.config(
               onlyDependOnLibsWithTags: [
                 'scope:core',
                 'scope:contracts',
+                'scope:evaluations',
                 'scope:persistence',
               ],
             },

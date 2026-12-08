@@ -1,8 +1,14 @@
-import { AgentService, ProjectService, TelemetryService } from '@evalloom/core';
+import {
+  AgentService,
+  EvaluationService,
+  ProjectService,
+  TelemetryService,
+} from '@evalloom/core';
 import {
   createDatabase,
   PgAgentRepository,
   PgApiKeyRepository,
+  PgEvaluationRepository,
   PgProjectRepository,
   PgTelemetryRepository,
   runMigrations,
@@ -13,6 +19,7 @@ export interface AppDependencies {
   projectService: ProjectService;
   agentService: AgentService;
   telemetryService: TelemetryService;
+  evaluationService?: EvaluationService;
   healthCheck: () => Promise<boolean>;
   close?: () => Promise<void>;
 }
@@ -31,11 +38,13 @@ export async function createPostgresDependencies(
   const apiKeys = new PgApiKeyRepository(handle.db);
   const agents = new PgAgentRepository(handle.db);
   const telemetry = new PgTelemetryRepository(handle.db);
+  const evaluations = new PgEvaluationRepository(handle.db);
 
   return {
     projectService: new ProjectService({ projects, apiKeys }),
     agentService: new AgentService({ projects, agents }),
     telemetryService: new TelemetryService({ agents, telemetry }),
+    evaluationService: new EvaluationService({ projects, telemetry, evaluations }),
     async healthCheck() {
       try {
         await handle.pool.query('SELECT 1');

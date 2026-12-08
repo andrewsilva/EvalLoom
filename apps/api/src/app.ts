@@ -14,6 +14,7 @@ import type { AppDependencies } from './container.js';
 import { createApiKeyAuthPreHandler } from './plugins/auth.js';
 import { registerErrorHandler } from './plugins/error-handler.js';
 import { registerAgentRoutes } from './routes/agents.routes.js';
+import { registerEvaluationRoutes } from './routes/evaluations.routes.js';
 import { registerHealthRoutes } from './routes/health.routes.js';
 import { registerProjectRoutes } from './routes/projects.routes.js';
 import { registerTelemetryRoutes } from './routes/telemetry.routes.js';
@@ -114,6 +115,9 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     telemetryService: options.dependencies.telemetryService,
     requireApiKey,
   });
+  if (options.dependencies.evaluationService) {
+    registerEvaluationRoutes(app, options.dependencies.evaluationService);
+  }
 
   if (options.dependencies.close) {
     const closeDeps = options.dependencies.close;

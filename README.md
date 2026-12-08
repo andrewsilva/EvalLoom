@@ -4,7 +4,7 @@
 
 EvalLoom is a vendor-neutral engineering platform designed to trace, debug, evaluate, and benchmark AI agents across cloud and local LLM providers — built with Clean Architecture, strict TypeScript contracts, OpenTelemetry GenAI (`gen_ai.*`) alignment, and privacy-by-design defaults.
 
-> **Status:** MVP v0.1 vertical observability flow complete (Phase 2 done; Phase 3 next). APIs and schemas are pre-`v1.0` and evolving incrementally. Track progress in [docs/EVOLUTION.md](docs/EVOLUTION.md).
+> **Status:** Phase 3 — Evaluation Engine (deterministic evaluators, datasets, trace-to-dataset promotion, and baseline regression gates) complete; Phase 4 next. APIs and schemas are pre-`v1.0` and evolving incrementally. Track progress in [docs/EVOLUTION.md](docs/EVOLUTION.md).
 
 ---
 

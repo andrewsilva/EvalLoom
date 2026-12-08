@@ -1,6 +1,9 @@
 import {
   AgentSchema,
   ApiKeySummarySchema,
+  DatasetItemSchema,
+  DatasetSchema,
+  EvaluationRunSummarySchema,
   ProjectSchema,
   SpanRecordSchema,
   TraceDetailSchema,
@@ -24,6 +27,20 @@ export const TraceIdParamsSchema = z.object({
 export const ProjectTraceParamsSchema = z.object({
   projectId: z.string().uuid(),
   traceId: z.string().uuid(),
+});
+
+export const ProjectDatasetParamsSchema = z.object({
+  projectId: z.string().uuid(),
+  datasetId: z.string().uuid(),
+});
+
+export const ProjectRunParamsSchema = z.object({
+  projectId: z.string().uuid(),
+  runId: z.string().uuid(),
+});
+
+export const ListRunsQuerySchema = z.object({
+  datasetId: z.string().uuid().optional(),
 });
 
 export const ErrorDetailSchema = z.object({
@@ -62,6 +79,18 @@ export const ApiKeyListResponseSchema = z.object({
 
 export const AgentListResponseSchema = z.object({
   items: z.array(AgentSchema),
+});
+
+export const DatasetListResponseSchema = z.object({
+  items: z.array(DatasetSchema),
+});
+
+export const DatasetItemListResponseSchema = z.object({
+  items: z.array(DatasetItemSchema),
+});
+
+export const EvaluationRunListResponseSchema = z.object({
+  items: z.array(EvaluationRunSummarySchema),
 });
 
 export const SpanTreeNodeSchema: z.ZodType<SpanTreeNode> = z.lazy(() =>

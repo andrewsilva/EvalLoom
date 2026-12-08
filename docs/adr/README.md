@@ -11,3 +11,4 @@ This directory tracks significant architectural decisions made in **EvalLoom** a
 | [0005](0005-storage-strategy-and-olap-evolution-path.md) | Storage Strategy and OLAP Evolution Path | Accepted |
 | [0006](0006-sdk-fail-open-and-edge-privacy-design.md) | SDK Fail-Open and Edge Privacy Design | Accepted |
 | [0007](0007-open-source-governance-and-naming.md) | Open-Source Governance, Licensing, and Naming | Accepted |
+| [0008](0008-deterministic-evaluation-engine-and-regression-gates.md) | Deterministic Evaluation Engine and Regression Gates | Accepted |

@@ -4,7 +4,14 @@ import type {
   AgentMetrics,
   ApiKeySummary,
   CaptureMode,
+  CreateDatasetInput,
   CreateProjectInput,
+  Dataset,
+  DatasetItem,
+  DatasetItemInput,
+  EvaluationResult,
+  EvaluationRunDetail,
+  EvaluationRunSummary,
   ListTracesQuery,
   ListTracesResponse,
   MetricsOverview,
@@ -19,6 +26,8 @@ import type {
 import type {
   AgentRepository,
   ApiKeyRepository,
+  CreateEvaluationRunStorageParams,
+  EvaluationRepository,
   NormalizedSpanForStorage,
   ProjectRepository,
   StoredApiKey,
@@ -556,5 +565,191 @@ export class InMemoryTelemetryRepository implements TelemetryRepository {
       errorMessage: firstError?.errorDetails?.message ?? null,
       metadata: trace.metadata,
     };
+  }
+}
+
+export class InMemoryEvaluationRepository implements EvaluationRepository {
+  private readonly datasets = new Map<string, Omit<Dataset, 'itemCount'>>();
+  private readonly itemsByDataset = new Map<string, DatasetItem[]>();
+  private readonly runs = new Map<string, EvaluationRunSummary>();
+  private readonly resultsByRun = new Map<string, EvaluationResult[]>();
+
+  async createDataset(projectId: string, input: CreateDatasetInput): Promise<Dataset> {
+    const now = new Date().toISOString();
+    const dataset: Omit<Dataset, 'itemCount'> = {
+      id: crypto.randomUUID(),
+      projectId,
+      name: input.name,
+      description: input.description ?? null,
+      version: input.version,
+      tags: input.tags,
+      metadata: input.metadata,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.datasets.set(dataset.id, dataset);
+    this.itemsByDataset.set(dataset.id, []);
+    return { ...dataset, itemCount: 0 };
+  }
+
+  async findDatasetById(projectId: string, datasetId: string): Promise<Dataset | null> {
+    const dataset = this.datasets.get(datasetId);
+    if (!dataset || dataset.projectId !== projectId) {
+      return null;
+    }
+    return { ...dataset, itemCount: this.itemsByDataset.get(datasetId)?.length ?? 0 };
+  }
+
+  async findDatasetByNameAndVersion(
+    projectId: string,
+    name: string,
+    version: string
+  ): Promise<Dataset | null> {
+    for (const dataset of this.datasets.values()) {
+      if (dataset.projectId === projectId && dataset.name === name && dataset.version === version) {
+        return { ...dataset, itemCount: this.itemsByDataset.get(dataset.id)?.length ?? 0 };
+      }
+    }
+    return null;
+  }
+
+  async listDatasets(projectId: string): Promise<Dataset[]> {
+    return [...this.datasets.values()]
+      .filter((d) => d.projectId === projectId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((d) => ({ ...d, itemCount: this.itemsByDataset.get(d.id)?.length ?? 0 }));
+  }
+
+  async addDatasetItems(
+    projectId: string,
+    datasetId: string,
+    items: ReadonlyArray<DatasetItemInput>
+  ): Promise<DatasetItem[]> {
+    const bucket = this.itemsByDataset.get(datasetId) ?? [];
+    const now = new Date().toISOString();
+    const created: DatasetItem[] = items.map((item) => ({
+      id: crypto.randomUUID(),
+      datasetId,
+      projectId,
+      input: item.input,
+      expectedOutput: item.expectedOutput ?? null,
+      expectedToolCalls: item.expectedToolCalls,
+      context: item.context ?? null,
+      scenario: item.scenario ?? null,
+      tags: item.tags,
+      metadata: item.metadata,
+      sourceTraceId: item.sourceTraceId ?? null,
+      createdAt: now,
+    }));
+    bucket.push(...created);
+    this.itemsByDataset.set(datasetId, bucket);
+    const dataset = this.datasets.get(datasetId);
+    if (dataset) {
+      this.datasets.set(datasetId, { ...dataset, updatedAt: now });
+    }
+    return created;
+  }
+
+  async listDatasetItems(projectId: string, datasetId: string): Promise<DatasetItem[]> {
+    const dataset = this.datasets.get(datasetId);
+    if (!dataset || dataset.projectId !== projectId) {
+      return [];
+    }
+    return [...(this.itemsByDataset.get(datasetId) ?? [])];
+  }
+
+  async createRunWithResults(params: CreateEvaluationRunStorageParams): Promise<EvaluationRunDetail> {
+    const now = new Date().toISOString();
+    if (params.isBaseline) {
+      for (const [id, existing] of this.runs.entries()) {
+        if (existing.projectId === params.projectId && existing.datasetId === params.datasetId) {
+          this.runs.set(id, { ...existing, isBaseline: false });
+        }
+      }
+    }
+
+    const dataset = this.datasets.get(params.datasetId);
+    const runId = crypto.randomUUID();
+    const summary: EvaluationRunSummary = {
+      id: runId,
+      projectId: params.projectId,
+      datasetId: params.datasetId,
+      datasetName: dataset?.name ?? 'unknown',
+      name: params.name,
+      status: params.status,
+      agentName: params.agentName,
+      agentVersion: params.agentVersion,
+      provider: params.provider,
+      model: params.model,
+      promptVersion: params.promptVersion,
+      isBaseline: params.isBaseline,
+      totalItems: params.totalItems,
+      totalEvaluations: params.totalEvaluations,
+      passedEvaluations: params.passedEvaluations,
+      passRate: params.passRate,
+      avgScore: params.avgScore,
+      avgDurationMs: params.avgDurationMs,
+      totalEstimatedCostUsd: params.totalEstimatedCostUsd,
+      evaluators: params.evaluators,
+      metadata: params.metadata,
+      createdAt: now,
+    };
+
+    const results: EvaluationResult[] = params.results.map((r) => ({
+      id: crypto.randomUUID(),
+      runId,
+      datasetItemId: r.datasetItemId,
+      traceId: r.traceId,
+      evaluatorName: r.evaluatorName,
+      evaluatorType: r.evaluatorType,
+      evaluatorVersion: r.evaluatorVersion,
+      passed: r.passed,
+      score: r.score,
+      reason: r.reason,
+      durationMs: r.durationMs,
+      estimatedCostUsd: r.estimatedCostUsd,
+      details: r.details,
+      createdAt: now,
+    }));
+
+    this.runs.set(runId, summary);
+    this.resultsByRun.set(runId, results);
+
+    return {
+      ...summary,
+      results,
+    };
+  }
+
+  async listRuns(projectId: string, datasetId?: string): Promise<EvaluationRunSummary[]> {
+    return [...this.runs.values()]
+      .filter((r) => r.projectId === projectId && (!datasetId || r.datasetId === datasetId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getRunDetail(projectId: string, runId: string): Promise<EvaluationRunDetail | null> {
+    const run = this.runs.get(runId);
+    if (!run || run.projectId !== projectId) {
+      return null;
+    }
+    return {
+      ...run,
+      results: [...(this.resultsByRun.get(runId) ?? [])],
+    };
+  }
+
+  async setBaseline(projectId: string, runId: string): Promise<EvaluationRunSummary | null> {
+    const target = this.runs.get(runId);
+    if (!target || target.projectId !== projectId) {
+      return null;
+    }
+
+    for (const [id, existing] of this.runs.entries()) {
+      if (existing.projectId === projectId && existing.datasetId === target.datasetId) {
+        this.runs.set(id, { ...existing, isBaseline: id === runId });
+      }
+    }
+
+    return this.runs.get(runId) ?? null;
   }
 }

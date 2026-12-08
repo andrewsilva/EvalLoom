@@ -132,6 +132,15 @@ importers:
       '@evalloom/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@evalloom/evaluations':
+        specifier: workspace:*
+        version: link:../evaluations
+
+  packages/evaluations:
+    dependencies:
+      '@evalloom/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/persistence:
     dependencies:

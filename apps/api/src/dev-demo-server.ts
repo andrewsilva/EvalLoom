@@ -1,8 +1,14 @@
-import { AgentService, ProjectService, TelemetryService } from '@evalloom/core';
+import {
+  AgentService,
+  EvaluationService,
+  ProjectService,
+  TelemetryService,
+} from '@evalloom/core';
 import { createApp } from './app.js';
 import {
   InMemoryAgentRepository,
   InMemoryApiKeyRepository,
+  InMemoryEvaluationRepository,
   InMemoryProjectRepository,
   InMemoryTelemetryRepository,
 } from './test-support/in-memory-repositories.js';
@@ -20,10 +26,12 @@ async function main(): Promise<void> {
   const apiKeys = new InMemoryApiKeyRepository();
   const agents = new InMemoryAgentRepository();
   const telemetry = new InMemoryTelemetryRepository(agents);
+  const evaluations = new InMemoryEvaluationRepository();
 
   const projectService = new ProjectService({ projects, apiKeys });
   const agentService = new AgentService({ projects, agents });
   const telemetryService = new TelemetryService({ agents, telemetry });
+  const evaluationService = new EvaluationService({ projects, telemetry, evaluations });
 
   // Seed realistic sample project & executions through real domain use cases
   const supportProject = await projectService.createProject({
@@ -185,11 +193,125 @@ async function main(): Promise<void> {
     ],
   });
 
+  // Seed a regression dataset and two evaluation runs (Cloud Baseline vs Local Ollama Candidate)
+  const triageDataset = await evaluationService.createDataset(supportProject.id, {
+    name: 'support-triage-regression',
+    version: '1.0.0',
+    description: 'Golden regression cases for billing & technical triage',
+    tags: ['regression', 'support'],
+    metadata: {},
+  });
+
+  const seededItems = await evaluationService.importDatasetItems(
+    supportProject.id,
+    triageDataset.id,
+    {
+      items: [
+        {
+          input: { subject: 'Duplicate invoice #8821', tier: 'enterprise' },
+          expectedOutput: { category: 'billing', priority: 'high' },
+          expectedToolCalls: ['crm.lookup_customer', 'helpdesk.save_draft'],
+          scenario: 'enterprise-billing',
+          tags: ['billing'],
+          metadata: {},
+        },
+        {
+          input: { subject: 'Webhook consumer HTTP 500', tier: 'pro' },
+          expectedOutput: { category: 'technical', priority: 'high' },
+          expectedToolCalls: ['crm.lookup_customer', 'helpdesk.save_draft'],
+          scenario: 'technical-outage',
+          tags: ['technical'],
+          metadata: {},
+        },
+      ],
+    }
+  );
+
+  const sharedEvaluators = [
+    { type: 'exact_match' as const, name: 'category-match', fieldPath: 'category', caseSensitive: false, trim: true },
+    {
+      type: 'json_schema' as const,
+      name: 'triage-schema',
+      requiredFields: ['category', 'priority'],
+      fieldTypes: { category: 'string' as const, priority: 'string' as const },
+    },
+    { type: 'tool_call_accuracy' as const, name: 'tool-accuracy', ordered: false, requireZeroToolErrors: true },
+    { type: 'latency_threshold' as const, name: 'sla-latency', maxDurationMs: 1200 },
+  ];
+
+  await evaluationService.runEvaluation(supportProject.id, {
+    datasetId: triageDataset.id,
+    name: 'baseline-gpt4o-mini-v1',
+    agentName: 'support-triage-agent',
+    agentVersion: '0.1.0',
+    provider: 'openai',
+    model: 'gpt-4o-mini',
+    promptVersion: 'v1.0',
+    markAsBaseline: true,
+    evaluators: sharedEvaluators,
+    observations: [
+      {
+        datasetItemId: seededItems[0]!.id,
+        actualOutput: { category: 'billing', priority: 'high' },
+        toolCalls: [
+          { name: 'crm.lookup_customer', status: 'ok' },
+          { name: 'helpdesk.save_draft', status: 'ok' },
+        ],
+        durationMs: 680,
+        estimatedCostUsd: 0.00042,
+      },
+      {
+        datasetItemId: seededItems[1]!.id,
+        actualOutput: { category: 'technical', priority: 'high' },
+        toolCalls: [
+          { name: 'crm.lookup_customer', status: 'ok' },
+          { name: 'helpdesk.save_draft', status: 'ok' },
+        ],
+        durationMs: 740,
+        estimatedCostUsd: 0.00048,
+      },
+    ],
+    metadata: {},
+  });
+
+  await evaluationService.runEvaluation(supportProject.id, {
+    datasetId: triageDataset.id,
+    name: 'candidate-ollama-llama32',
+    agentName: 'support-triage-agent',
+    agentVersion: '0.2.0-rc1',
+    provider: 'ollama',
+    model: 'llama3.2',
+    promptVersion: 'v1.1',
+    markAsBaseline: false,
+    evaluators: sharedEvaluators,
+    observations: [
+      {
+        datasetItemId: seededItems[0]!.id,
+        actualOutput: { category: 'billing', priority: 'high' },
+        toolCalls: [
+          { name: 'crm.lookup_customer', status: 'ok' },
+          { name: 'helpdesk.save_draft', status: 'ok' },
+        ],
+        durationMs: 390,
+        estimatedCostUsd: 0,
+      },
+      {
+        datasetItemId: seededItems[1]!.id,
+        actualOutput: { category: 'general', priority: 'medium' },
+        toolCalls: [{ name: 'crm.lookup_customer', status: 'ok' }],
+        durationMs: 420,
+        estimatedCostUsd: 0,
+      },
+    ],
+    metadata: {},
+  });
+
   const app = await createApp({
     dependencies: {
       projectService,
       agentService,
       telemetryService,
+      evaluationService,
       healthCheck: async () => true,
     },
     config: {

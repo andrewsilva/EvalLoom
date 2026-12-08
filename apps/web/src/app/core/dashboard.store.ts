@@ -2,12 +2,17 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import type {
   Agent,
   ApiKeySummary,
+  CreateDatasetInput,
   CreateProjectInput,
   CreatedApiKey,
+  Dataset,
+  EvaluationRunDetail,
+  EvaluationRunSummary,
   ListTracesResponse,
   MetricsOverview,
   Project,
   RegisterAgentInput,
+  RegressionComparison,
   TraceStatus,
 } from '@evalloom/contracts';
 import { ApiClientService, type TraceDetailWithTree } from './api-client.service';
@@ -42,6 +47,10 @@ export class DashboardStore {
   readonly agents = signal<Agent[]>([]);
   readonly apiKeys = signal<ApiKeySummary[]>([]);
   readonly newlyCreatedKey = signal<CreatedApiKey | null>(null);
+  readonly datasets = signal<Dataset[]>([]);
+  readonly evaluationRuns = signal<EvaluationRunSummary[]>([]);
+  readonly selectedEvaluationRun = signal<EvaluationRunDetail | null>(null);
+  readonly regressionComparison = signal<RegressionComparison | null>(null);
 
   readonly selectedTrace = signal<TraceDetailWithTree | null>(null);
   readonly loadingTraceDetail = signal<boolean>(false);
@@ -113,6 +122,8 @@ export class DashboardStore {
     }
     this.activeProjectId.set(projectId);
     this.selectedTrace.set(null);
+    this.selectedEvaluationRun.set(null);
+    this.regressionComparison.set(null);
     this.newlyCreatedKey.set(null);
     this.traceFilters.update((prev) => ({ ...prev, agentId: '', offset: 0 }));
     await this.refreshActiveProjectData();
@@ -129,7 +140,7 @@ export class DashboardStore {
 
     const filters = this.traceFilters();
     try {
-      const [metrics, traces, agents, apiKeys] = await Promise.all([
+      const [metrics, traces, agents, apiKeys, datasets, evaluationRuns] = await Promise.all([
         this.api.getMetricsOverview(projectId, filters.agentId || undefined),
         this.api.listTraces(projectId, {
           status: filters.status || undefined,
@@ -139,12 +150,16 @@ export class DashboardStore {
         }),
         this.api.listAgents(projectId),
         this.api.listApiKeys(projectId),
+        this.api.listDatasets(projectId),
+        this.api.listEvaluationRuns(projectId),
       ]);
 
       this.metrics.set(metrics);
       this.tracesPage.set(traces);
       this.agents.set(agents);
       this.apiKeys.set(apiKeys);
+      this.datasets.set(datasets);
+      this.evaluationRuns.set(evaluationRuns);
     } catch (err) {
       this.errorMessage.set(extractErrorMessage(err));
     } finally {
@@ -254,6 +269,83 @@ export class DashboardStore {
     } catch (err) {
       this.errorMessage.set(extractErrorMessage(err));
       return null;
+    }
+  }
+
+  async createDataset(input: CreateDatasetInput): Promise<Dataset | null> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return null;
+    }
+    this.errorMessage.set(null);
+    try {
+      const created = await this.api.createDataset(projectId, input);
+      const datasets = await this.api.listDatasets(projectId);
+      this.datasets.set(datasets);
+      return created;
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+      return null;
+    }
+  }
+
+  async importJsonlItems(datasetId: string, jsonl: string): Promise<number> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return 0;
+    }
+    this.errorMessage.set(null);
+    try {
+      const added = await this.api.importDatasetItems(projectId, datasetId, { jsonl });
+      const datasets = await this.api.listDatasets(projectId);
+      this.datasets.set(datasets);
+      return added.length;
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+      return 0;
+    }
+  }
+
+  async loadEvaluationRunDetail(runId: string): Promise<void> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return;
+    }
+    this.errorMessage.set(null);
+    try {
+      const detail = await this.api.getEvaluationRunDetail(projectId, runId);
+      this.selectedEvaluationRun.set(detail);
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+    }
+  }
+
+  async markEvaluationBaseline(runId: string): Promise<void> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return;
+    }
+    this.errorMessage.set(null);
+    try {
+      await this.api.markBaseline(projectId, runId);
+      const runs = await this.api.listEvaluationRuns(projectId);
+      this.evaluationRuns.set(runs);
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+    }
+  }
+
+  async compareEvaluationRuns(baselineRunId: string, candidateRunId: string): Promise<void> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return;
+    }
+    this.errorMessage.set(null);
+    try {
+      const comparison = await this.api.compareRuns(projectId, baselineRunId, candidateRunId);
+      this.regressionComparison.set(comparison);
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
     }
   }
 }

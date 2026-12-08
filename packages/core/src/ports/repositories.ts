@@ -2,7 +2,15 @@ import type {
   Agent,
   ApiKeySummary,
   CaptureMode,
+  CreateDatasetInput,
   CreateProjectInput,
+  Dataset,
+  DatasetItem,
+  DatasetItemInput,
+  EvaluationRunDetail,
+  EvaluationRunStatus,
+  EvaluationRunSummary,
+  EvaluatorConfig,
   JsonObject,
   JsonValue,
   ListTracesQuery,
@@ -90,4 +98,62 @@ export interface TelemetryRepository {
     projectId: string,
     query: MetricsOverviewQuery
   ): Promise<MetricsOverview>;
+}
+
+export interface NewEvaluationResultRecord {
+  datasetItemId: string;
+  traceId: string | null;
+  evaluatorName: string;
+  evaluatorType: string;
+  evaluatorVersion: string;
+  passed: boolean;
+  score: number;
+  reason: string;
+  durationMs: number;
+  estimatedCostUsd: number;
+  details: JsonObject;
+}
+
+export interface CreateEvaluationRunStorageParams {
+  projectId: string;
+  datasetId: string;
+  name: string;
+  status: EvaluationRunStatus;
+  agentName: string | null;
+  agentVersion: string | null;
+  provider: string | null;
+  model: string | null;
+  promptVersion: string | null;
+  isBaseline: boolean;
+  totalItems: number;
+  totalEvaluations: number;
+  passedEvaluations: number;
+  passRate: number;
+  avgScore: number;
+  avgDurationMs: number;
+  totalEstimatedCostUsd: number;
+  evaluators: EvaluatorConfig[];
+  metadata: JsonObject;
+  results: ReadonlyArray<NewEvaluationResultRecord>;
+}
+
+export interface EvaluationRepository {
+  createDataset(projectId: string, input: CreateDatasetInput): Promise<Dataset>;
+  findDatasetById(projectId: string, datasetId: string): Promise<Dataset | null>;
+  findDatasetByNameAndVersion(
+    projectId: string,
+    name: string,
+    version: string
+  ): Promise<Dataset | null>;
+  listDatasets(projectId: string): Promise<Dataset[]>;
+  addDatasetItems(
+    projectId: string,
+    datasetId: string,
+    items: ReadonlyArray<DatasetItemInput>
+  ): Promise<DatasetItem[]>;
+  listDatasetItems(projectId: string, datasetId: string): Promise<DatasetItem[]>;
+  createRunWithResults(params: CreateEvaluationRunStorageParams): Promise<EvaluationRunDetail>;
+  listRuns(projectId: string, datasetId?: string): Promise<EvaluationRunSummary[]>;
+  getRunDetail(projectId: string, runId: string): Promise<EvaluationRunDetail | null>;
+  setBaseline(projectId: string, runId: string): Promise<EvaluationRunSummary | null>;
 }

@@ -4,12 +4,19 @@ import type {
   Agent,
   ApiKeySummary,
   CreateApiKeyInput,
+  CreateDatasetInput,
   CreateProjectInput,
   CreatedApiKey,
+  Dataset,
+  DatasetItem,
+  EvaluationRunDetail,
+  EvaluationRunSummary,
+  ImportDatasetItemsInput,
   ListTracesResponse,
   MetricsOverview,
   Project,
   RegisterAgentInput,
+  RegressionComparison,
   SpanTreeNode,
   TraceDetail,
   TraceStatus,
@@ -141,6 +148,81 @@ export class ApiClientService {
       this.http.get<MetricsOverview>(`${this.baseUrl}/v1/projects/${projectId}/metrics/overview`, {
         params,
       })
+    );
+  }
+
+  async listDatasets(projectId: string): Promise<Dataset[]> {
+    const res = await firstValueFrom(
+      this.http.get<{ items: Dataset[] }>(`${this.baseUrl}/v1/projects/${projectId}/datasets`)
+    );
+    return res.items;
+  }
+
+  createDataset(projectId: string, input: CreateDatasetInput): Promise<Dataset> {
+    return firstValueFrom(
+      this.http.post<Dataset>(`${this.baseUrl}/v1/projects/${projectId}/datasets`, input)
+    );
+  }
+
+  async importDatasetItems(
+    projectId: string,
+    datasetId: string,
+    input: ImportDatasetItemsInput
+  ): Promise<DatasetItem[]> {
+    const res = await firstValueFrom(
+      this.http.post<{ items: DatasetItem[] }>(
+        `${this.baseUrl}/v1/projects/${projectId}/datasets/${datasetId}/items/import`,
+        input
+      )
+    );
+    return res.items;
+  }
+
+  async listEvaluationRuns(projectId: string, datasetId?: string): Promise<EvaluationRunSummary[]> {
+    let params = new HttpParams();
+    if (datasetId) {
+      params = params.set('datasetId', datasetId);
+    }
+    const res = await firstValueFrom(
+      this.http.get<{ items: EvaluationRunSummary[] }>(
+        `${this.baseUrl}/v1/projects/${projectId}/evaluations/runs`,
+        { params }
+      )
+    );
+    return res.items;
+  }
+
+  getEvaluationRunDetail(projectId: string, runId: string): Promise<EvaluationRunDetail> {
+    return firstValueFrom(
+      this.http.get<EvaluationRunDetail>(
+        `${this.baseUrl}/v1/projects/${projectId}/evaluations/runs/${runId}`
+      )
+    );
+  }
+
+  markBaseline(projectId: string, runId: string): Promise<EvaluationRunSummary> {
+    return firstValueFrom(
+      this.http.post<EvaluationRunSummary>(
+        `${this.baseUrl}/v1/projects/${projectId}/evaluations/runs/${runId}/baseline`,
+        {}
+      )
+    );
+  }
+
+  compareRuns(
+    projectId: string,
+    baselineRunId: string,
+    candidateRunId: string
+  ): Promise<RegressionComparison> {
+    const params = new HttpParams()
+      .set('baselineRunId', baselineRunId)
+      .set('candidateRunId', candidateRunId);
+
+    return firstValueFrom(
+      this.http.get<RegressionComparison>(
+        `${this.baseUrl}/v1/projects/${projectId}/evaluations/compare`,
+        { params }
+      )
     );
   }
 }

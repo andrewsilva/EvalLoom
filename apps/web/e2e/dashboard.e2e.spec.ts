@@ -38,6 +38,16 @@ test.describe('EvalLoom Operational Dashboard — E2E Vertical Flow', () => {
     await expect(inputPayload).toContainText('[REDACTED]');
     await expect(inputPayload).not.toContainText('should-be-redacted');
 
+    // 2.5. Evaluations & Regression Gate comparison (OpenAI baseline vs Ollama candidate)
+    await page.getByTestId('nav-evaluations').click();
+    await expect(page.getByTestId('evaluation-runs-table')).toContainText('baseline-gpt4o-mini-v1');
+    await expect(page.getByTestId('evaluation-runs-table')).toContainText(
+      'candidate-ollama-llama32'
+    );
+    await page.getByTestId('compare-runs-btn').click();
+    await expect(page.getByTestId('regression-result-banner')).toContainText('REGRESSION DETECTED');
+    await expect(page.getByTestId('evaluator-diff-table')).toContainText('category-match');
+
     // 3. Projects & API Keys workflow
     await page.getByTestId('nav-settings').click();
     await page.getByTestId('project-name-input').fill('E2E Agent Lab');

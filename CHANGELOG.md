@@ -20,4 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `examples/basic-agent` executable multi-step instrumented agent demonstrating hybrid cloud/local LLM spans, tool spans, and error capture.
 - `@evalloom/web` Angular 22 (zoneless + Signals) operational dashboard with KPI overview, model/agent performance breakdowns, filterable trace explorer, hierarchical span waterfall & payload inspector, agent registry, project/API key management, and Playwright Chromium E2E test suite.
 - Local seeded demo API entrypoint (`@evalloom/api` `dev:demo`) for instant visual walkthroughs and E2E verification.
+- `@evalloom/evaluations` deterministic evaluation engine (`exact_match`, `contains`, `regex`, `json_schema`, `tool_call_accuracy`, `latency_threshold`, `cost_threshold`), JSONL dataset parser, and baseline-vs-candidate regression comparator ([ADR-0008](docs/adr/0008-deterministic-evaluation-engine-and-regression-gates.md)).
+- PostgreSQL migration `0001_evaluations_schema.sql`, `EvaluationService`, `/datasets` + `/evaluations` REST endpoints, and **Evaluations & Regression Gates** dashboard view in `@evalloom/web`.
 - Engineering evolution tracker in `docs/EVOLUTION.md`.
