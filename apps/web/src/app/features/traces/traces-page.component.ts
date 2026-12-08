@@ -1,6 +1,7 @@
 import { Component, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import type { SpanTreeNode, TraceStatus } from '@evalloom/contracts';
+import type { ProviderKind, SpanTreeNode, TraceStatus } from '@evalloom/contracts';
 import { DashboardStore } from '../../core/dashboard.store';
 import {
   findFirstSpan,
@@ -15,7 +16,7 @@ import { SpanTreeNodeComponent } from './span-tree-node.component';
 @Component({
   selector: 'evl-traces-page',
   standalone: true,
-  imports: [SpanTreeNodeComponent],
+  imports: [FormsModule, SpanTreeNodeComponent],
   template: `
     <div class="page-header">
       <div>
@@ -251,6 +252,130 @@ import { SpanTreeNodeComponent } from './span-tree-node.component';
               </div>
             </div>
           }
+
+          <div class="detail-section replay-box" data-testid="safe-replay-panel">
+            <div class="replay-header">
+              <h3 class="card-title">Safe Replay (Simulated Tool Fixtures)</h3>
+              <span class="badge badge-local">Zero Side Effects</span>
+            </div>
+
+            <div class="replay-controls">
+              <select
+                class="select"
+                data-testid="replay-provider-select"
+                [ngModel]="replayProvider()"
+                (ngModelChange)="replayProvider.set($event)"
+              >
+                <option value="ollama">ollama (local $0)</option>
+                <option value="openai">openai</option>
+                <option value="anthropic">anthropic</option>
+                <option value="gemini">gemini</option>
+                <option value="deepseek">deepseek</option>
+              </select>
+
+              <input
+                class="input mono"
+                data-testid="replay-model-input"
+                placeholder="Model (e.g. llama3.2)"
+                [ngModel]="replayModel()"
+                (ngModelChange)="replayModel.set($event)"
+              />
+
+              <button
+                class="btn btn-primary"
+                type="button"
+                data-testid="run-replay-btn"
+                [disabled]="store.replayingTrace() || !replayModel().trim()"
+                (click)="triggerSafeReplay()"
+              >
+                {{ store.replayingTrace() ? 'Replaying...' : 'Run Safe Replay' }}
+              </button>
+            </div>
+
+            @if (store.replayResult(); as replay) {
+              <div class="replay-result" data-testid="replay-result-box">
+                <div class="replay-summary">
+                  <span class="badge badge-ok">
+                    {{ replay.sideEffectsBlocked }} side effect(s) blocked
+                  </span>
+                  <span>{{ replay.summary }}</span>
+                </div>
+
+                <div class="inspector-metrics mono">
+                  <span>
+                    Latency: {{ formatDurationMs(replay.originalDurationMs) }} &rarr;
+                    {{ formatDurationMs(replay.replayDurationMs) }}
+                  </span>
+                  <span>
+                    Cost: {{ formatCostUsd(replay.originalCostUsd) }} &rarr;
+                    {{ formatCostUsd(replay.replayCostUsd) }}
+                  </span>
+                </div>
+
+                @if (replay.simulatedTools.length > 0) {
+                  <div>
+                    <h4 class="sub-label">
+                      Simulated Tool Fixtures ({{ replay.simulatedTools.length }})
+                    </h4>
+                    <div class="fixture-list">
+                      @for (tool of replay.simulatedTools; track tool.externalSpanId) {
+                        <div class="fixture-item">
+                          <span class="badge kind-tool">SIMULATED</span>
+                          <strong class="mono">{{ tool.toolName }}</strong>
+                          @if (tool.sideEffectHint) {
+                            <span
+                              class="badge"
+                              [class.badge-warn]="
+                                tool.sideEffectHint === 'mutating' ||
+                                tool.sideEffectHint === 'external'
+                              "
+                              [class.badge-neutral]="
+                                tool.sideEffectHint !== 'mutating' &&
+                                tool.sideEffectHint !== 'external'
+                              "
+                            >
+                              {{ tool.sideEffectHint }}
+                            </span>
+                          }
+                          <span class="muted">{{ tool.stubbedReason }}</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
+                @for (step of replay.llmSteps; track step.originalSpanId) {
+                  <div class="replay-step">
+                    <div class="inspector-header">
+                      <span class="badge kind-llm">{{ step.spanName }}</span>
+                      <span class="mono muted">
+                        {{ step.originalModel ?? 'n/a' }} &rarr; {{ step.replayProvider }}/{{
+                          step.replayModel
+                        }}
+                      </span>
+                      <span
+                        class="badge"
+                        [class.badge-warn]="step.outputChanged"
+                        [class.badge-ok]="!step.outputChanged"
+                      >
+                        {{ step.outputChanged ? 'output changed' : 'output matched' }}
+                      </span>
+                    </div>
+                    <div class="payload-grid">
+                      <div>
+                        <h4 class="sub-label">Original Output</h4>
+                        <pre class="code-block">{{ formatJson(step.originalOutput) }}</pre>
+                      </div>
+                      <div>
+                        <h4 class="sub-label">Replay Output</h4>
+                        <pre class="code-block">{{ formatJson(step.replayOutput) }}</pre>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
         </section>
       }
     </div>
@@ -407,6 +532,68 @@ import { SpanTreeNodeComponent } from './span-tree-node.component';
       color: var(--text-muted);
       font-size: 12px;
     }
+
+    .replay-box {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .replay-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .replay-controls {
+      display: grid;
+      grid-template-columns: 170px 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .replay-result {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .replay-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .fixture-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .fixture-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .replay-step {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
   `,
 })
 export class TracesPageComponent {
@@ -415,6 +602,8 @@ export class TracesPageComponent {
   private readonly router = inject(Router);
 
   readonly selectedSpan = signal<SpanTreeNode | null>(null);
+  readonly replayProvider = signal<ProviderKind>('ollama');
+  readonly replayModel = signal<string>('llama3.2');
 
   readonly formatCostUsd = formatCostUsd;
   readonly formatDurationMs = formatDurationMs;
@@ -463,6 +652,20 @@ export class TracesPageComponent {
 
   closeDetail(): void {
     this.store.selectedTrace.set(null);
+    this.store.replayResult.set(null);
     void this.router.navigate(['/traces']);
+  }
+
+  triggerSafeReplay(): void {
+    if (!this.replayModel().trim()) {
+      return;
+    }
+    void this.store.replaySelectedTrace({
+      provider: this.replayProvider(),
+      model: this.replayModel().trim(),
+      temperature: 0.1,
+      maxTokens: 512,
+      mode: 'simulated_tools',
+    });
   }
 }

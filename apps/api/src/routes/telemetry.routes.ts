@@ -5,8 +5,15 @@ import {
   ListTracesResponseSchema,
   MetricsOverviewQuerySchema,
   MetricsOverviewSchema,
+  ReplayTraceInputSchema,
+  TraceReplayResultSchema,
 } from '@evalloom/contracts';
-import { buildSpanTree, type ProjectService, type TelemetryService } from '@evalloom/core';
+import {
+  buildSpanTree,
+  type ProjectService,
+  type ReplayService,
+  type TelemetryService,
+} from '@evalloom/core';
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { getAuthContextOrThrow } from '../plugins/auth.js';
@@ -23,11 +30,12 @@ export function registerTelemetryRoutes(
   deps: {
     projectService: ProjectService;
     telemetryService: TelemetryService;
+    replayService?: ReplayService;
     requireApiKey: preHandlerHookHandler;
   }
 ): void {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
-  const { projectService, telemetryService, requireApiKey } = deps;
+  const { projectService, telemetryService, replayService, requireApiKey } = deps;
 
   typedApp.post(
     '/v1/ingest/batch',
@@ -195,4 +203,31 @@ export function registerTelemetryRoutes(
       return telemetryService.getMetricsOverview(request.params.projectId, request.query);
     }
   );
+
+  if (replayService) {
+    typedApp.post(
+      '/v1/projects/:projectId/traces/:traceId/replay',
+      {
+        schema: {
+          tags: ['Replay'],
+          summary:
+            'Deterministically replay a trace on another provider/model with all tool side effects simulated from recorded fixtures',
+          params: ProjectTraceParamsSchema,
+          body: ReplayTraceInputSchema,
+          response: {
+            200: TraceReplayResultSchema,
+            400: ErrorResponseSchema,
+            404: ErrorResponseSchema,
+          },
+        },
+      },
+      async (request) => {
+        return replayService.replayTrace(
+          request.params.projectId,
+          request.params.traceId,
+          request.body
+        );
+      }
+    );
+  }
 }

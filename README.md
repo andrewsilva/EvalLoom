@@ -4,7 +4,7 @@
 
 EvalLoom is a vendor-neutral engineering platform designed to trace, debug, evaluate, and benchmark AI agents across cloud and local LLM providers — built with Clean Architecture, strict TypeScript contracts, OpenTelemetry GenAI (`gen_ai.*`) alignment, and privacy-by-design defaults.
 
-> **Status:** Phase 4 — Provider Abstraction & Cloud-vs-Local Experiment Runner complete (Phase 5 next). APIs and schemas are pre-`v1.0` and evolving incrementally. Track progress in [docs/EVOLUTION.md](docs/EVOLUTION.md).
+> **Status:** All 5 core roadmap phases implemented (Observability, Evaluation Engine, Multi-Provider Cloud-vs-Local Experiments, Deterministic Safe Replay, LLM-as-a-Judge & CI Regression Gate CLI). APIs are pre-`v1.0` and ready for real-world testing. Track full engineering history in [docs/EVOLUTION.md](docs/EVOLUTION.md).
 
 ---
 
@@ -104,10 +104,13 @@ pnpm --filter @evalloom/web serve
 # 8. Run the instrumented example agent (set EVALLOOM_API_KEY after creating a project & API key)
 EVALLOOM_ENDPOINT=http://localhost:3100 EVALLOOM_API_KEY=evl_live_... pnpm --filter @evalloom/example-basic-agent start
 
-# 9. Run Playwright E2E vertical smoke test
+# 9. Run Playwright E2E vertical smoke test (isolated ports 3109/4209)
 pnpm e2e
 
-# 10. Run PostgreSQL integration tests
+# 10. Run reproducible @evalloom/sdk overhead micro-benchmark
+pnpm bench:sdk
+
+# 11. Run PostgreSQL integration tests
 DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm test:integration
 ```
 

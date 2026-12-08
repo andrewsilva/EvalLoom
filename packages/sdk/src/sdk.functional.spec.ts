@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { GEN_AI_ATTRIBUTES, IngestBatchRequestSchema, type IngestSpan } from '@evalloom/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createEvalLoomClient } from './client.js';
+import { runRegressionGate } from './regression-gate.js';
 import type { SdkErrorContext } from './types.js';
 
 interface RecordedRequest {
@@ -336,5 +337,57 @@ describe('@evalloom/sdk — Functional Suite', () => {
     expect(parsed.spans[0]?.status).toBe('error');
     expect(parsed.spans[0]?.error?.message).not.toContain('bob@example.com');
     expect(parsed.spans[0]?.error?.message).toContain('[REDACTED]');
+  });
+
+  it('returns CI exitCode 0 on passing comparison and exitCode 1 on detected regression', async () => {
+    const baselineId = '00000000-0000-4000-8000-000000000001';
+    const candidateId = '00000000-0000-4000-8000-000000000002';
+
+    const gateServer = await startCollectorServer((req) => {
+      const regressed = req.url.includes('maxPassRateDrop=0.01');
+      return {
+        status: 200,
+        body: {
+          baselineRunId: baselineId,
+          candidateRunId: candidateId,
+          baselineName: 'baseline-v1',
+          candidateName: 'candidate-v2',
+          passed: !regressed,
+          regressionDetected: regressed,
+          summary: regressed ? 'Regression detected in pass_rate' : 'All gates passed',
+          checks: [
+            {
+              metric: 'pass_rate',
+              baselineValue: 1,
+              candidateValue: regressed ? 0.8 : 1,
+              delta: regressed ? -0.2 : 0,
+              passed: !regressed,
+              thresholdDescription: 'Max drop <= 1.0%',
+            },
+          ],
+          byEvaluator: [],
+        },
+      };
+    });
+    serversToClose.push(gateServer);
+
+    const passOutcome = await runRegressionGate({
+      endpoint: gateServer.url,
+      projectId: '00000000-0000-4000-8000-000000000099',
+      baselineRunId: baselineId,
+      candidateRunId: candidateId,
+    });
+    expect(passOutcome.exitCode).toBe(0);
+    expect(passOutcome.report).toContain('PASSED');
+
+    const failOutcome = await runRegressionGate({
+      endpoint: gateServer.url,
+      projectId: '00000000-0000-4000-8000-000000000099',
+      baselineRunId: baselineId,
+      candidateRunId: candidateId,
+      maxPassRateDrop: 0.01,
+    });
+    expect(failOutcome.exitCode).toBe(1);
+    expect(failOutcome.report).toContain('FAILED');
   });
 });

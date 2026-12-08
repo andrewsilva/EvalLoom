@@ -32,6 +32,16 @@ export type SpanStatus = z.infer<typeof SpanStatusSchema>;
 export const SideEffectHintSchema = z.enum(['none', 'read_only', 'mutating', 'external']);
 export type SideEffectHint = z.infer<typeof SideEffectHintSchema>;
 
+export const ProviderKindSchema = z.enum([
+  'openai',
+  'anthropic',
+  'gemini',
+  'deepseek',
+  'ollama',
+  'openai_compatible',
+]);
+export type ProviderKind = z.infer<typeof ProviderKindSchema>;
+
 export const IsoDateTimeSchema = z.string().datetime({ offset: true });
 
 export const PaginationQuerySchema = z.object({

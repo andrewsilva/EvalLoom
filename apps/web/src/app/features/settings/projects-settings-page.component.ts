@@ -1,5 +1,4 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import type { CaptureMode } from '@evalloom/contracts';
 import { DashboardStore } from '../../core/dashboard.store';
 import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
@@ -7,7 +6,7 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
 @Component({
   selector: 'evl-projects-settings-page',
   standalone: true,
-  imports: [FormsModule],
+  imports: [],
   template: `
     <div class="page-header">
       <div>
@@ -25,7 +24,7 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
     <div class="settings-grid">
       <section class="card">
         <h2 class="card-title">Create Project</h2>
-        <form class="form-stack" (ngSubmit)="submitProject()" data-testid="create-project-form">
+        <form class="form-stack" (submit)="submitProject($event)" data-testid="create-project-form">
           <label class="field">
             <span>Project Name *</span>
             <input
@@ -34,8 +33,8 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
               required
               placeholder="e.g. Support Triage Prod"
               data-testid="project-name-input"
-              [ngModel]="projectName()"
-              (ngModelChange)="onProjectNameChange($event)"
+              [value]="projectName()"
+              (input)="onProjectNameInput($event)"
             />
           </label>
 
@@ -47,8 +46,8 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
               required
               placeholder="support-triage-prod"
               data-testid="project-slug-input"
-              [ngModel]="projectSlug()"
-              (ngModelChange)="onProjectSlugChange($event)"
+              [value]="projectSlug()"
+              (input)="onProjectSlugInput($event)"
             />
           </label>
 
@@ -58,8 +57,8 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
               class="select"
               name="captureMode"
               data-testid="project-capture-mode"
-              [ngModel]="captureMode()"
-              (ngModelChange)="captureMode.set($event)"
+              [value]="captureMode()"
+              (change)="onCaptureModeChange($event)"
             >
               <option value="redacted">redacted (Recommended — masks secrets &amp; PII)</option>
               <option value="metadata_only">metadata_only (drops all input/output payloads)</option>
@@ -73,8 +72,8 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
               class="input"
               name="projectDescription"
               placeholder="Optional description"
-              [ngModel]="projectDescription()"
-              (ngModelChange)="projectDescription.set($event)"
+              [value]="projectDescription()"
+              (input)="onDescriptionChange($event)"
             />
           </label>
 
@@ -100,15 +99,15 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
         @if (!store.activeProject()) {
           <div class="empty-state">Select or create a project to manage API keys.</div>
         } @else {
-          <form class="inline-form" (ngSubmit)="submitApiKey()" data-testid="create-key-form">
+          <form class="inline-form" (submit)="submitApiKey($event)" data-testid="create-key-form">
             <input
               class="input"
               name="keyName"
               required
               placeholder="Key name (e.g. sdk-local)"
               data-testid="api-key-name-input"
-              [ngModel]="apiKeyName()"
-              (ngModelChange)="apiKeyName.set($event)"
+              [value]="apiKeyName()"
+              (input)="onApiKeyNameChange($event)"
             />
             <button
               class="btn btn-primary"
@@ -285,19 +284,34 @@ export class ProjectsSettingsPageComponent {
     ].join('\n');
   });
 
-  onProjectNameChange(value: string): void {
+  onProjectNameInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
     this.projectName.set(value);
     if (!this.slugEditedManually) {
       this.projectSlug.set(slugifyProjectName(value));
     }
   }
 
-  onProjectSlugChange(value: string): void {
+  onProjectSlugInput(event: Event): void {
     this.slugEditedManually = true;
-    this.projectSlug.set(value);
+    this.projectSlug.set((event.target as HTMLInputElement).value);
   }
 
-  async submitProject(): Promise<void> {
+  onCaptureModeChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value as CaptureMode;
+    this.captureMode.set(value);
+  }
+
+  onDescriptionChange(event: Event): void {
+    this.projectDescription.set((event.target as HTMLInputElement).value);
+  }
+
+  onApiKeyNameChange(event: Event): void {
+    this.apiKeyName.set((event.target as HTMLInputElement).value);
+  }
+
+  async submitProject(event: Event): Promise<void> {
+    event.preventDefault();
     if (!this.projectName().trim() || !this.projectSlug().trim()) {
       return;
     }
@@ -321,7 +335,8 @@ export class ProjectsSettingsPageComponent {
     }
   }
 
-  async submitApiKey(): Promise<void> {
+  async submitApiKey(event: Event): Promise<void> {
+    event.preventDefault();
     if (!this.apiKeyName().trim()) {
       return;
     }

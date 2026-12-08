@@ -21,8 +21,10 @@ import type {
   ProviderCatalogEntry,
   RegisterAgentInput,
   RegressionComparison,
+  ReplayTraceInput,
   SpanTreeNode,
   TraceDetail,
+  TraceReplayResult,
   TraceStatus,
 } from '@evalloom/contracts';
 import { firstValueFrom } from 'rxjs';
@@ -258,6 +260,19 @@ export class ApiClientService {
     return firstValueFrom(
       this.http.post<ExperimentDetail>(
         `${this.baseUrl}/v1/projects/${projectId}/experiments`,
+        input
+      )
+    );
+  }
+
+  replayTrace(
+    projectId: string,
+    traceId: string,
+    input: ReplayTraceInput
+  ): Promise<TraceReplayResult> {
+    return firstValueFrom(
+      this.http.post<TraceReplayResult>(
+        `${this.baseUrl}/v1/projects/${projectId}/traces/${traceId}/replay`,
         input
       )
     );

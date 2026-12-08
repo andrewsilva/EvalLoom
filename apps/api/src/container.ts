@@ -3,6 +3,7 @@ import {
   EvaluationService,
   ExperimentService,
   ProjectService,
+  ReplayService,
   TelemetryService,
 } from '@evalloom/core';
 import {
@@ -24,6 +25,7 @@ export interface AppDependencies {
   telemetryService: TelemetryService;
   evaluationService?: EvaluationService;
   experimentService?: ExperimentService;
+  replayService?: ReplayService;
   healthCheck: () => Promise<boolean>;
   close?: () => Promise<void>;
 }
@@ -46,13 +48,14 @@ export async function createPostgresDependencies(
   const experiments = new PgExperimentRepository(handle.db);
   const llm = createDefaultProviderRegistry();
 
-  const evaluationService = new EvaluationService({ projects, telemetry, evaluations });
+  const evaluationService = new EvaluationService({ projects, telemetry, evaluations, llm });
   const experimentService = new ExperimentService({
     projects,
     evaluations: evaluationService,
     experiments,
     llm,
   });
+  const replayService = new ReplayService({ projects, telemetry, llm });
 
   return {
     projectService: new ProjectService({ projects, apiKeys }),
@@ -60,6 +63,7 @@ export async function createPostgresDependencies(
     telemetryService: new TelemetryService({ agents, telemetry }),
     evaluationService,
     experimentService,
+    replayService,
     async healthCheck() {
       try {
         await handle.pool.query('SELECT 1');

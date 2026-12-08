@@ -8,4 +8,5 @@ export * from './use-cases/agent-service.js';
 export * from './use-cases/evaluation-service.js';
 export * from './use-cases/experiment-service.js';
 export * from './use-cases/project-service.js';
+export * from './use-cases/replay-service.js';
 export * from './use-cases/telemetry-use-cases.js';

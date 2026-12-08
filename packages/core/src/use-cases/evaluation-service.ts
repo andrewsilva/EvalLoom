@@ -14,11 +14,13 @@ import type {
 import {
   compareEvaluationRuns,
   evaluateObservation,
+  evaluateWithLlmJudge,
   parseDatasetJsonl,
 } from '@evalloom/evaluations';
 import { ConflictError, NotFoundError, ValidationError } from '../errors.js';
 import type {
   EvaluationRepository,
+  LlmExecutionPort,
   NewEvaluationResultRecord,
   ProjectRepository,
   TelemetryRepository,
@@ -28,6 +30,7 @@ export interface EvaluationServiceDeps {
   projects: ProjectRepository;
   telemetry: TelemetryRepository;
   evaluations: EvaluationRepository;
+  llm?: LlmExecutionPort;
 }
 
 export class EvaluationService {
@@ -155,7 +158,20 @@ export class EvaluationService {
       totalCostUsd += observation.estimatedCostUsd;
 
       for (const evaluator of input.evaluators) {
-        const outcome = evaluateObservation(evaluator, item, observation);
+        const outcome =
+          evaluator.type === 'llm_judge'
+            ? this.deps.llm
+              ? await evaluateWithLlmJudge(evaluator, item, observation, this.deps.llm)
+              : {
+                  evaluatorName: evaluator.name ?? `llm_judge:${evaluator.model}`,
+                  evaluatorType: 'llm_judge' as const,
+                  evaluatorVersion: '2026.12.0',
+                  passed: false,
+                  score: 0,
+                  reason: 'No LLM provider port configured for llm_judge evaluator',
+                  details: {},
+                }
+            : evaluateObservation(evaluator, item, observation);
         results.push({
           datasetItemId: item.id,
           traceId: observation.traceId ?? null,

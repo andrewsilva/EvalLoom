@@ -403,5 +403,18 @@ export function evaluateObservation(
         details: { estimatedCostUsd: costUsd, maxCostUsd: config.maxCostUsd },
       };
     }
+
+    case 'llm_judge': {
+      return {
+        evaluatorName,
+        evaluatorType: config.type,
+        evaluatorVersion: EVALUATOR_ENGINE_VERSION,
+        passed: false,
+        score: 0,
+        reason:
+          'llm_judge requires asynchronous provider execution via evaluateWithLlmJudge()',
+        details: { provider: config.provider, model: config.model },
+      };
+    }
   }
 }

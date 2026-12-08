@@ -1,17 +1,9 @@
 import { z } from 'zod';
-import { IsoDateTimeSchema, JsonObjectSchema } from './common.js';
+import { IsoDateTimeSchema, JsonObjectSchema, ProviderKindSchema } from './common.js';
 import { EvaluatorConfigSchema } from './evaluation.js';
 import { TokenUsageSchema } from './telemetry.js';
 
-export const ProviderKindSchema = z.enum([
-  'openai',
-  'anthropic',
-  'gemini',
-  'deepseek',
-  'ollama',
-  'openai_compatible',
-]);
-export type ProviderKind = z.infer<typeof ProviderKindSchema>;
+export { ProviderKindSchema, type ProviderKind } from './common.js';
 
 export const LlmMessageRoleSchema = z.enum(['system', 'user', 'assistant', 'tool']);
 export type LlmMessageRole = z.infer<typeof LlmMessageRoleSchema>;

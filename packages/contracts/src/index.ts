@@ -6,3 +6,4 @@ export * from './telemetry.js';
 export * from './metrics.js';
 export * from './evaluation.js';
 export * from './experiment.js';
+export * from './replay.js';

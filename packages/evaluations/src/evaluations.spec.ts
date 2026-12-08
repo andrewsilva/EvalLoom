@@ -2,6 +2,7 @@ import type { EvaluationRunDetail } from '@evalloom/contracts';
 import { describe, expect, it } from 'vitest';
 import { evaluateObservation } from './evaluators.js';
 import { parseDatasetJsonl } from './jsonl-parser.js';
+import { evaluateWithLlmJudge } from './llm-judge.js';
 import { compareEvaluationRuns } from './regression.js';
 
 describe('@evalloom/evaluations — Deterministic Engine', () => {
@@ -212,5 +213,69 @@ describe('@evalloom/evaluations — Deterministic Engine', () => {
       'cost',
     ]);
     expect(comparison.byEvaluator[0]?.delta).toBe(-1);
+  });
+
+  it('evaluates outputs with pluggable LLM-as-a-judge and handles malformed verdicts safely', async () => {
+    const verdict = await evaluateWithLlmJudge(
+      {
+        type: 'llm_judge',
+        name: 'politeness-rubric',
+        provider: 'ollama',
+        model: 'llama3.2',
+        rubric: 'Output must classify billing accurately and remain polite.',
+        passThreshold: 0.75,
+      },
+      {
+        input: { ticket: 'Duplicate invoice' },
+        expectedOutput: { category: 'billing' },
+        context: null,
+      },
+      baseObservation,
+      {
+        async complete(req) {
+          return {
+            provider: req.provider,
+            model: req.model,
+            content: '```json\n{"score": 0.92, "passed": true, "reason": "Accurate and polite"}\n```',
+            toolCalls: [],
+            usage: { inputTokens: 120, outputTokens: 24, cachedInputTokens: 0 },
+            latencyMs: 85,
+            finishReason: 'stop',
+          };
+        },
+      }
+    );
+
+    expect(verdict.passed).toBe(true);
+    expect(verdict.score).toBe(0.92);
+    expect(verdict.evaluatorName).toBe('politeness-rubric');
+
+    const malformed = await evaluateWithLlmJudge(
+      {
+        type: 'llm_judge',
+        provider: 'ollama',
+        model: 'llama3.2',
+        rubric: 'Score output',
+        passThreshold: 0.7,
+      },
+      { input: 'x', expectedOutput: 'y', context: null },
+      baseObservation,
+      {
+        async complete(req) {
+          return {
+            provider: req.provider,
+            model: req.model,
+            content: 'not valid json at all',
+            toolCalls: [],
+            usage: { inputTokens: 10, outputTokens: 5, cachedInputTokens: 0 },
+            latencyMs: 12,
+            finishReason: 'stop',
+          };
+        },
+      }
+    );
+
+    expect(malformed.passed).toBe(false);
+    expect(malformed.score).toBe(0);
   });
 });

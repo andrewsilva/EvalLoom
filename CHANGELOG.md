@@ -24,4 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PostgreSQL migration `0001_evaluations_schema.sql`, `EvaluationService`, `/datasets` + `/evaluations` REST endpoints, and **Evaluations & Regression Gates** dashboard view in `@evalloom/web`.
 - `@evalloom/providers` vendor-neutral LLM provider abstraction (OpenAI, Anthropic, Google Gemini, DeepSeek, local Ollama, and OpenAI-compatible endpoints) over native `fetch` ([ADR-0009](docs/adr/0009-vendor-neutral-provider-abstraction-and-experiment-runner.md)).
 - PostgreSQL migration `0002_experiments_schema.sql`, `ExperimentService`, `/v1/providers` + `/v1/projects/:projectId/experiments` APIs, and **Cloud vs Local Experiments** workbench in `@evalloom/web`.
+- Deterministic Safe Trace Replay (`ReplayService`, `POST /v1/projects/:projectId/traces/:traceId/replay`, and Trace Explorer **Safe Replay** UI) simulating recorded tool fixtures and blocking `mutating`/`external` side effects ([ADR-0010](docs/adr/0010-deterministic-tool-replay-and-ci-regression-gates.md)).
+- Pluggable `llm_judge` evaluator (`evaluateWithLlmJudge`) in `@evalloom/evaluations` wired into `EvaluationService`.
+- CI/CD regression gate CLI (`evalloom-gate` / `runRegressionGate`) in `@evalloom/sdk` and reproducible SDK overhead benchmark (`benchmarks/sdk-overhead.mts`, `pnpm bench:sdk`).
 - Engineering evolution tracker in `docs/EVOLUTION.md`.

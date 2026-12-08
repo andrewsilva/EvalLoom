@@ -17,6 +17,8 @@ import type {
   ProviderCatalogEntry,
   RegisterAgentInput,
   RegressionComparison,
+  ReplayTraceInput,
+  TraceReplayResult,
   TraceStatus,
 } from '@evalloom/contracts';
 import { ApiClientService, type TraceDetailWithTree } from './api-client.service';
@@ -61,6 +63,8 @@ export class DashboardStore {
 
   readonly selectedTrace = signal<TraceDetailWithTree | null>(null);
   readonly loadingTraceDetail = signal<boolean>(false);
+  readonly replayResult = signal<TraceReplayResult | null>(null);
+  readonly replayingTrace = signal<boolean>(false);
 
   readonly traceFilters = signal<TraceFiltersState>({
     status: '',
@@ -208,6 +212,7 @@ export class DashboardStore {
     }
 
     this.loadingTraceDetail.set(true);
+    this.replayResult.set(null);
     this.errorMessage.set(null);
     try {
       const detail = await this.api.getTraceDetail(projectId, traceId);
@@ -397,6 +402,27 @@ export class DashboardStore {
     } catch (err) {
       this.errorMessage.set(extractErrorMessage(err));
       return null;
+    }
+  }
+
+  async replaySelectedTrace(input: ReplayTraceInput): Promise<TraceReplayResult | null> {
+    const projectId = this.activeProjectId();
+    const trace = this.selectedTrace();
+    if (!projectId || !trace) {
+      return null;
+    }
+
+    this.replayingTrace.set(true);
+    this.errorMessage.set(null);
+    try {
+      const result = await this.api.replayTrace(projectId, trace.id, input);
+      this.replayResult.set(result);
+      return result;
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+      return null;
+    } finally {
+      this.replayingTrace.set(false);
     }
   }
 }

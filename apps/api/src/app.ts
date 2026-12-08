@@ -114,6 +114,7 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
   registerTelemetryRoutes(app, {
     projectService: options.dependencies.projectService,
     telemetryService: options.dependencies.telemetryService,
+    replayService: options.dependencies.replayService,
     requireApiKey,
   });
   if (options.dependencies.evaluationService) {

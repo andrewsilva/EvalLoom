@@ -38,6 +38,13 @@ test.describe('EvalLoom Operational Dashboard — E2E Vertical Flow', () => {
     await expect(inputPayload).toContainText('[REDACTED]');
     await expect(inputPayload).not.toContainText('should-be-redacted');
 
+    // Run Safe Replay on local Ollama and verify mutating side effects are blocked
+    await page.getByTestId('run-replay-btn').click();
+    const replayBox = page.getByTestId('replay-result-box');
+    await expect(replayBox).toBeVisible();
+    await expect(replayBox).toContainText('1 side effect(s) blocked');
+    await expect(replayBox).toContainText('helpdesk.save_draft');
+
     // 2.5. Evaluations & Regression Gate comparison (OpenAI baseline vs Ollama candidate)
     await page.getByTestId('nav-evaluations').click();
     await expect(page.getByTestId('evaluation-runs-table')).toContainText('baseline-gpt4o-mini-v1');

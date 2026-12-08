@@ -3,6 +3,7 @@ import {
   IsoDateTimeSchema,
   JsonObjectSchema,
   JsonValueSchema,
+  ProviderKindSchema,
   SpanStatusSchema,
 } from './common.js';
 
@@ -125,6 +126,15 @@ export const CostThresholdEvaluatorSchema = z.object({
   maxCostUsd: z.number().min(0),
 });
 
+export const LlmJudgeEvaluatorSchema = z.object({
+  type: z.literal('llm_judge'),
+  name: z.string().trim().min(1).max(120).optional(),
+  provider: ProviderKindSchema,
+  model: z.string().trim().min(1).max(120),
+  rubric: z.string().trim().min(5).max(4000),
+  passThreshold: z.number().min(0).max(1).default(0.7),
+});
+
 export const EvaluatorConfigSchema = z.discriminatedUnion('type', [
   ExactMatchEvaluatorSchema,
   ContainsEvaluatorSchema,
@@ -133,6 +143,7 @@ export const EvaluatorConfigSchema = z.discriminatedUnion('type', [
   ToolCallAccuracyEvaluatorSchema,
   LatencyThresholdEvaluatorSchema,
   CostThresholdEvaluatorSchema,
+  LlmJudgeEvaluatorSchema,
 ]);
 export type EvaluatorConfig = z.infer<typeof EvaluatorConfigSchema>;
 

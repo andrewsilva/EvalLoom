@@ -4,6 +4,7 @@ import {
   EvaluationService,
   ExperimentService,
   ProjectService,
+  ReplayService,
   TelemetryService,
   type LlmExecutionPort,
 } from '@evalloom/core';
@@ -81,15 +82,26 @@ async function main(): Promise<void> {
   const evaluations = new InMemoryEvaluationRepository();
   const experiments = new InMemoryExperimentRepository(evaluations);
 
+  const demoLlm = createDemoLlmPort();
   const projectService = new ProjectService({ projects, apiKeys });
   const agentService = new AgentService({ projects, agents });
   const telemetryService = new TelemetryService({ agents, telemetry });
-  const evaluationService = new EvaluationService({ projects, telemetry, evaluations });
+  const evaluationService = new EvaluationService({
+    projects,
+    telemetry,
+    evaluations,
+    llm: demoLlm,
+  });
   const experimentService = new ExperimentService({
     projects,
     evaluations: evaluationService,
     experiments,
-    llm: createDemoLlmPort(),
+    llm: demoLlm,
+  });
+  const replayService = new ReplayService({
+    projects,
+    telemetry,
+    llm: demoLlm,
   });
 
   // Seed realistic sample project & executions through real domain use cases
@@ -411,6 +423,7 @@ async function main(): Promise<void> {
       telemetryService,
       evaluationService,
       experimentService,
+      replayService,
       healthCheck: async () => true,
     },
     config: {
