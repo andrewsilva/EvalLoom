@@ -1,0 +1,15 @@
+.git
+.github
+.nx
+.env
+.env.*
+!.env.example
+node_modules
+**/node_modules
+**/dist
+.angular
+docs/assets
+playwright-report
+test-results
+*.log
+tmp

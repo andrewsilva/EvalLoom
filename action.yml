@@ -1,0 +1,64 @@
+name: 'EvalLoom Regression Gate'
+description: 'Block pull requests when an AI agent evaluation candidate regresses in pass rate, latency, or cost against a baseline.'
+author: 'EvalLoom'
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  endpoint:
+    description: 'EvalLoom API base URL (e.g. https://evalloom.example.com)'
+    required: true
+  project-id:
+    description: 'EvalLoom project UUID'
+    required: true
+  baseline-run-id:
+    description: 'Baseline evaluation run UUID'
+    required: true
+  candidate-run-id:
+    description: 'Candidate evaluation run UUID'
+    required: true
+  max-pass-rate-drop:
+    description: 'Maximum allowed pass rate drop (0.0 to 1.0, e.g. 0.02 for 2%)'
+    required: false
+    default: '0.02'
+  max-latency-increase:
+    description: 'Maximum allowed average latency increase ratio (e.g. 0.25 for 25%)'
+    required: false
+    default: '0.25'
+  max-cost-increase:
+    description: 'Maximum allowed total cost increase ratio (e.g. 0.25 for 25%)'
+    required: false
+    default: '0.25'
+  node-version:
+    description: 'Node.js version to run the gate CLI'
+    required: false
+    default: '22'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Run EvalLoom Regression Gate
+      shell: bash
+      env:
+        EVALLOOM_ENDPOINT: ${{ inputs.endpoint }}
+        EVALLOOM_PROJECT_ID: ${{ inputs.project-id }}
+        BASELINE_RUN_ID: ${{ inputs.baseline-run-id }}
+        CANDIDATE_RUN_ID: ${{ inputs.candidate-run-id }}
+        MAX_PASS_RATE_DROP: ${{ inputs.max-pass-rate-drop }}
+        MAX_LATENCY_INCREASE: ${{ inputs.max-latency-increase }}
+        MAX_COST_INCREASE: ${{ inputs.max-cost-increase }}
+      run: |
+        npx --yes @evalloom/sdk evalloom-gate \
+          --endpoint "$EVALLOOM_ENDPOINT" \
+          --project "$EVALLOOM_PROJECT_ID" \
+          --baseline "$BASELINE_RUN_ID" \
+          --candidate "$CANDIDATE_RUN_ID" \
+          --max-pass-rate-drop "$MAX_PASS_RATE_DROP" \
+          --max-latency-increase "$MAX_LATENCY_INCREASE" \
+          --max-cost-increase "$MAX_COST_INCREASE"

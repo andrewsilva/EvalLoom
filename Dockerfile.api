@@ -1,0 +1,68 @@
+# syntax=docker/dockerfile:1.7
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+
+RUN corepack enable
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json nx.json ./
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/evaluations/package.json packages/evaluations/
+COPY packages/providers/package.json packages/providers/
+COPY packages/core/package.json packages/core/
+COPY packages/persistence/package.json packages/persistence/
+COPY apps/api/package.json apps/api/
+COPY apps/worker/package.json apps/worker/
+
+RUN pnpm install --frozen-lockfile --filter @evalloom/api... --filter @evalloom/worker...
+
+COPY packages/contracts packages/contracts
+COPY packages/evaluations packages/evaluations
+COPY packages/providers packages/providers
+COPY packages/core packages/core
+COPY packages/persistence packages/persistence
+COPY apps/api apps/api
+COPY apps/worker apps/worker
+
+RUN pnpm --filter @evalloom/contracts build \
+  && pnpm --filter @evalloom/evaluations build \
+  && pnpm --filter @evalloom/providers build \
+  && pnpm --filter @evalloom/core build \
+  && pnpm --filter @evalloom/persistence build \
+  && pnpm --filter @evalloom/api build \
+  && pnpm --filter @evalloom/worker build
+
+FROM node:22-alpine AS runner
+
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY --from=builder --chown=node:node /app/package.json /app/pnpm-workspace.yaml ./
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/packages/contracts/package.json ./packages/contracts/
+COPY --from=builder --chown=node:node /app/packages/contracts/dist ./packages/contracts/dist
+COPY --from=builder --chown=node:node /app/packages/contracts/node_modules ./packages/contracts/node_modules
+COPY --from=builder --chown=node:node /app/packages/evaluations/package.json ./packages/evaluations/
+COPY --from=builder --chown=node:node /app/packages/evaluations/dist ./packages/evaluations/dist
+COPY --from=builder --chown=node:node /app/packages/evaluations/node_modules ./packages/evaluations/node_modules
+COPY --from=builder --chown=node:node /app/packages/providers/package.json ./packages/providers/
+COPY --from=builder --chown=node:node /app/packages/providers/dist ./packages/providers/dist
+COPY --from=builder --chown=node:node /app/packages/providers/node_modules ./packages/providers/node_modules
+COPY --from=builder --chown=node:node /app/packages/core/package.json ./packages/core/
+COPY --from=builder --chown=node:node /app/packages/core/dist ./packages/core/dist
+COPY --from=builder --chown=node:node /app/packages/core/node_modules ./packages/core/node_modules
+COPY --from=builder --chown=node:node /app/packages/persistence/package.json ./packages/persistence/
+COPY --from=builder --chown=node:node /app/packages/persistence/dist ./packages/persistence/dist
+COPY --from=builder --chown=node:node /app/packages/persistence/migrations ./packages/persistence/migrations
+COPY --from=builder --chown=node:node /app/packages/persistence/node_modules ./packages/persistence/node_modules
+COPY --from=builder --chown=node:node /app/apps/api/package.json ./apps/api/
+COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=builder --chown=node:node /app/apps/worker/package.json ./apps/worker/
+COPY --from=builder --chown=node:node /app/apps/worker/dist ./apps/worker/dist
+COPY --from=builder --chown=node:node /app/apps/worker/node_modules ./apps/worker/node_modules
+
+USER node
+EXPOSE 3100
+
+CMD ["node", "apps/api/dist/server.js"]

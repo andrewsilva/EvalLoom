@@ -1,9 +1,30 @@
 {
   "name": "@evalloom/sdk",
   "version": "0.1.0",
-  "description": "Fail-open TypeScript observability and tracing SDK for AI agents (EvalLoom).",
+  "description": "Fail-open TypeScript observability, edge redaction, and CI regression gate SDK for AI agents (EvalLoom).",
   "license": "Apache-2.0",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/andrewsilva/EvalLoom.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/andrewsilva/EvalLoom#readme",
+  "bugs": {
+    "url": "https://github.com/andrewsilva/EvalLoom/issues"
+  },
+  "keywords": [
+    "evalloom",
+    "ai-agents",
+    "llm-observability",
+    "llm-evaluation",
+    "opentelemetry",
+    "regression-testing",
+    "typescript"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {

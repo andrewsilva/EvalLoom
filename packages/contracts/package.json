@@ -1,8 +1,30 @@
 {
   "name": "@evalloom/contracts",
   "version": "0.1.0",
-  "private": true,
+  "description": "Shared Zod 4 schemas, TypeScript types, and OpenTelemetry gen_ai.* semantic contracts for EvalLoom.",
+  "license": "Apache-2.0",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/andrewsilva/EvalLoom.git",
+    "directory": "packages/contracts"
+  },
+  "homepage": "https://github.com/andrewsilva/EvalLoom#readme",
+  "bugs": {
+    "url": "https://github.com/andrewsilva/EvalLoom/issues"
+  },
+  "keywords": [
+    "evalloom",
+    "ai-agents",
+    "llm-evaluation",
+    "observability",
+    "opentelemetry",
+    "zod",
+    "typescript"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -11,6 +33,10 @@
       "import": "./dist/index.js"
     }
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -19,5 +45,8 @@
   },
   "dependencies": {
     "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   }
 }

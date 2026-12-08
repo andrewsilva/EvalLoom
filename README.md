@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="EvalLoom — Open-Source AI Agent Evaluation, Observability & Safe Replay Platform" width="100%" />
+</p>
+
 # EvalLoom
 
 [![CI](https://github.com/andrewsilva/EvalLoom/actions/workflows/ci.yml/badge.svg)](https://github.com/andrewsilva/EvalLoom/actions/workflows/ci.yml)
@@ -97,7 +101,21 @@ See [docs/architecture/overview.md](docs/architecture/overview.md) and [docs/adr
 - **pnpm** `10.x` (via `corepack pnpm` or `corepack enable`)
 - **Docker** (optional — only needed for persistent PostgreSQL mode)
 
-### Option A — Instant Visual Demo (No Docker Required)
+### Option A — One-Command Full Stack via Docker (Recommended)
+
+Launch **PostgreSQL 18 + Valkey 8 + Fastify API (auto-migrated) + BullMQ Worker + Angular 22 Dashboard** in a single command (no local Node.js or pnpm required):
+
+```bash
+cp .env.example .env
+docker compose --profile app up --build
+```
+
+Then open:
+
+- **Dashboard:** `http://localhost:4200`
+- **OpenAPI 3.1 Docs:** `http://localhost:3100/docs`
+
+### Option B — Instant Seeded Visual Demo (No Docker Required)
 
 Run the real Fastify 5 API + real `@evalloom/core` domain services pre-seeded with traces, datasets, baselines, and cloud-vs-local experiments:
 
@@ -118,7 +136,7 @@ EVALLOOM_API_KEY=<key printed in Terminal 1> \
 pnpm --filter @evalloom/example-basic-agent start
 ```
 
-### Option B — Full Local Stack with PostgreSQL 18 & Valkey (Async Worker)
+### Option C — Local Development Stack (Docker Infra + Hot Reload)
 
 ```bash
 cp .env.example .env
@@ -148,6 +166,21 @@ evalloom-gate \
 ```
 
 Exit codes: `0` = all gates passed, `1` = regression detected, `2` = configuration/transport error.
+
+Or drop the reusable **GitHub Action** (`action.yml`) straight into your PR workflow:
+
+```yaml
+- name: EvalLoom Regression Gate
+  uses: andrewsilva/EvalLoom@v0.1.0
+  with:
+    endpoint: ${{ secrets.EVALLOOM_ENDPOINT }}
+    project-id: ${{ secrets.EVALLOOM_PROJECT_ID }}
+    baseline-run-id: ${{ env.BASELINE_RUN_ID }}
+    candidate-run-id: ${{ env.CANDIDATE_RUN_ID }}
+    max-pass-rate-drop: '0.02'
+    max-latency-increase: '0.25'
+    max-cost-increase: '0.25'
+```
 
 ---
 

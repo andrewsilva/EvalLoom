@@ -32,6 +32,83 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    profiles: ['app']
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: evalloom-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3100
+      DATABASE_URL: postgresql://${POSTGRES_USER:-evalloom}:${POSTGRES_PASSWORD:-evalloom_dev_password}@postgres:5432/${POSTGRES_DB:-evalloom}
+      REDIS_URL: redis://valkey:6379
+      RUN_MIGRATIONS_ON_START: 'true'
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4200,http://127.0.0.1:4200}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    ports:
+      - '${API_PORT:-3100}:3100'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3100/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    profiles: ['app']
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: evalloom-worker
+    restart: unless-stopped
+    command: ['node', 'apps/worker/dist/worker.js']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-evalloom}:${POSTGRES_PASSWORD:-evalloom_dev_password}@postgres:5432/${POSTGRES_DB:-evalloom}
+      REDIS_URL: redis://valkey:6379
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+
+  web:
+    profiles: ['app']
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: evalloom-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '${WEB_PORT:-4200}:80'
+
 volumes:
   evalloom_postgres_data:
   evalloom_valkey_data:
