@@ -1,0 +1,6 @@
+dist/
+coverage/
+node_modules/
+.nx/
+.angular/
+pnpm-lock.yaml

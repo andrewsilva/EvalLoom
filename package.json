@@ -1,0 +1,37 @@
+{
+  "name": "evalloom",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Open-source evaluation, observability, and experimentation platform for AI agents.",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22.22.3"
+  },
+  "scripts": {
+    "build": "nx run-many -t build",
+    "lint": "nx run-many -t lint",
+    "typecheck": "nx run-many -t typecheck",
+    "test": "nx run-many -t test",
+    "test:integration": "nx run-many -t test:integration --skip-nx-cache",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@nx/eslint-plugin": "24.1.1",
+    "@types/node": "^22.15.0",
+    "eslint": "^10.16.0",
+    "nx": "24.1.1",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "nx"
+    ]
+  }
+}
