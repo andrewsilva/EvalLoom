@@ -1,0 +1,27 @@
+name: Bug Report
+description: Report an unexpected behavior or defect in EvalLoom
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Description
+      description: Clearly describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Provide minimal steps, code, or payloads to reproduce the issue.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Node.js version, package version, Docker version.
+      placeholder: "e.g. Linux / Node 22.23 / @evalloom/sdk 0.1.0"
+    validations:
+      required: true

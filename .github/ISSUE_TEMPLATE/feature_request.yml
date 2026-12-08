@@ -1,0 +1,26 @@
+name: Feature Request
+description: Propose a new capability or architectural improvement for EvalLoom
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What real AI engineering problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the expected workflow, API, or architectural approach.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Mention trade-offs or existing tools/patterns you considered.
+    validations:
+      required: false
