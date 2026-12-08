@@ -3,14 +3,18 @@ import type {
   Agent,
   ApiKeySummary,
   CreateDatasetInput,
+  CreateExperimentInput,
   CreateProjectInput,
   CreatedApiKey,
   Dataset,
   EvaluationRunDetail,
   EvaluationRunSummary,
+  ExperimentDetail,
+  ExperimentSummary,
   ListTracesResponse,
   MetricsOverview,
   Project,
+  ProviderCatalogEntry,
   RegisterAgentInput,
   RegressionComparison,
   TraceStatus,
@@ -51,6 +55,9 @@ export class DashboardStore {
   readonly evaluationRuns = signal<EvaluationRunSummary[]>([]);
   readonly selectedEvaluationRun = signal<EvaluationRunDetail | null>(null);
   readonly regressionComparison = signal<RegressionComparison | null>(null);
+  readonly providers = signal<ProviderCatalogEntry[]>([]);
+  readonly experiments = signal<ExperimentSummary[]>([]);
+  readonly selectedExperiment = signal<ExperimentDetail | null>(null);
 
   readonly selectedTrace = signal<TraceDetailWithTree | null>(null);
   readonly loadingTraceDetail = signal<boolean>(false);
@@ -96,8 +103,12 @@ export class DashboardStore {
     }
 
     try {
-      const projects = await this.api.listProjects();
+      const [projects, providers] = await Promise.all([
+        this.api.listProjects(),
+        this.api.listProviders().catch(() => [] as ProviderCatalogEntry[]),
+      ]);
       this.projects.set(projects);
+      this.providers.set(providers);
 
       const currentId = this.activeProjectId();
       const targetId =
@@ -123,6 +134,7 @@ export class DashboardStore {
     this.activeProjectId.set(projectId);
     this.selectedTrace.set(null);
     this.selectedEvaluationRun.set(null);
+    this.selectedExperiment.set(null);
     this.regressionComparison.set(null);
     this.newlyCreatedKey.set(null);
     this.traceFilters.update((prev) => ({ ...prev, agentId: '', offset: 0 }));
@@ -140,19 +152,21 @@ export class DashboardStore {
 
     const filters = this.traceFilters();
     try {
-      const [metrics, traces, agents, apiKeys, datasets, evaluationRuns] = await Promise.all([
-        this.api.getMetricsOverview(projectId, filters.agentId || undefined),
-        this.api.listTraces(projectId, {
-          status: filters.status || undefined,
-          agentId: filters.agentId || undefined,
-          limit: filters.limit,
-          offset: filters.offset,
-        }),
-        this.api.listAgents(projectId),
-        this.api.listApiKeys(projectId),
-        this.api.listDatasets(projectId),
-        this.api.listEvaluationRuns(projectId),
-      ]);
+      const [metrics, traces, agents, apiKeys, datasets, evaluationRuns, experiments] =
+        await Promise.all([
+          this.api.getMetricsOverview(projectId, filters.agentId || undefined),
+          this.api.listTraces(projectId, {
+            status: filters.status || undefined,
+            agentId: filters.agentId || undefined,
+            limit: filters.limit,
+            offset: filters.offset,
+          }),
+          this.api.listAgents(projectId),
+          this.api.listApiKeys(projectId),
+          this.api.listDatasets(projectId),
+          this.api.listEvaluationRuns(projectId),
+          this.api.listExperiments(projectId),
+        ]);
 
       this.metrics.set(metrics);
       this.tracesPage.set(traces);
@@ -160,6 +174,7 @@ export class DashboardStore {
       this.apiKeys.set(apiKeys);
       this.datasets.set(datasets);
       this.evaluationRuns.set(evaluationRuns);
+      this.experiments.set(experiments);
     } catch (err) {
       this.errorMessage.set(extractErrorMessage(err));
     } finally {
@@ -346,6 +361,42 @@ export class DashboardStore {
       this.regressionComparison.set(comparison);
     } catch (err) {
       this.errorMessage.set(extractErrorMessage(err));
+    }
+  }
+
+  async loadExperimentDetail(experimentId: string): Promise<void> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return;
+    }
+    this.errorMessage.set(null);
+    try {
+      const detail = await this.api.getExperimentDetail(projectId, experimentId);
+      this.selectedExperiment.set(detail);
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+    }
+  }
+
+  async runExperiment(input: CreateExperimentInput): Promise<ExperimentDetail | null> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return null;
+    }
+    this.errorMessage.set(null);
+    try {
+      const detail = await this.api.runExperiment(projectId, input);
+      this.selectedExperiment.set(detail);
+      const [experiments, evaluationRuns] = await Promise.all([
+        this.api.listExperiments(projectId),
+        this.api.listEvaluationRuns(projectId),
+      ]);
+      this.experiments.set(experiments);
+      this.evaluationRuns.set(evaluationRuns);
+      return detail;
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+      return null;
     }
   }
 }

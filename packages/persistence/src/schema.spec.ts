@@ -10,6 +10,8 @@ import {
   datasetsTable,
   evaluationResultsTable,
   evaluationRunsTable,
+  experimentsTable,
+  experimentVariantsTable,
   projectsTable,
   spansTable,
   tracesTable,
@@ -28,9 +30,11 @@ describe('@evalloom/persistence schema & migrations', () => {
     expect(getTableName(datasetItemsTable)).toBe('dataset_items');
     expect(getTableName(evaluationRunsTable)).toBe('evaluation_runs');
     expect(getTableName(evaluationResultsTable)).toBe('evaluation_results');
+    expect(getTableName(experimentsTable)).toBe('experiments');
+    expect(getTableName(experimentVariantsTable)).toBe('experiment_variants');
   });
 
-  it('includes SQL migrations with idempotency and evaluation indexes', () => {
+  it('includes SQL migrations with idempotency, evaluation, and experiment indexes', () => {
     const initialPath = resolve(CURRENT_DIR, '..', 'migrations', '0000_initial_schema.sql');
     const initialSql = readFileSync(initialPath, 'utf8');
 
@@ -48,5 +52,10 @@ describe('@evalloom/persistence schema & migrations', () => {
     expect(evalSql).toContain('CREATE TABLE IF NOT EXISTS "dataset_items"');
     expect(evalSql).toContain('CREATE TABLE IF NOT EXISTS "evaluation_runs"');
     expect(evalSql).toContain('CREATE TABLE IF NOT EXISTS "evaluation_results"');
+
+    const expPath = resolve(CURRENT_DIR, '..', 'migrations', '0002_experiments_schema.sql');
+    const expSql = readFileSync(expPath, 'utf8');
+    expect(expSql).toContain('CREATE TABLE IF NOT EXISTS "experiments"');
+    expect(expSql).toContain('CREATE TABLE IF NOT EXISTS "experiment_variants"');
   });
 });

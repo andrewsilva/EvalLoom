@@ -34,7 +34,7 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
               required
               placeholder="e.g. Support Triage Prod"
               data-testid="project-name-input"
-              [(ngModel)]="projectName"
+              [ngModel]="projectName()"
               (ngModelChange)="onProjectNameChange($event)"
             />
           </label>
@@ -47,8 +47,8 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
               required
               placeholder="support-triage-prod"
               data-testid="project-slug-input"
-              [(ngModel)]="projectSlug"
-              (input)="slugEditedManually = true"
+              [ngModel]="projectSlug()"
+              (ngModelChange)="onProjectSlugChange($event)"
             />
           </label>
 
@@ -58,7 +58,8 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
               class="select"
               name="captureMode"
               data-testid="project-capture-mode"
-              [(ngModel)]="captureMode"
+              [ngModel]="captureMode()"
+              (ngModelChange)="captureMode.set($event)"
             >
               <option value="redacted">redacted (Recommended — masks secrets &amp; PII)</option>
               <option value="metadata_only">metadata_only (drops all input/output payloads)</option>
@@ -72,7 +73,8 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
               class="input"
               name="projectDescription"
               placeholder="Optional description"
-              [(ngModel)]="projectDescription"
+              [ngModel]="projectDescription()"
+              (ngModelChange)="projectDescription.set($event)"
             />
           </label>
 
@@ -80,7 +82,7 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
             class="btn btn-primary"
             type="submit"
             data-testid="create-project-submit"
-            [disabled]="creatingProject() || !projectName.trim() || !projectSlug.trim()"
+            [disabled]="creatingProject() || !projectName().trim() || !projectSlug().trim()"
           >
             {{ creatingProject() ? 'Creating...' : 'Create Project' }}
           </button>
@@ -105,13 +107,14 @@ import { formatTimestamp, slugifyProjectName } from '../../core/formatters';
               required
               placeholder="Key name (e.g. sdk-local)"
               data-testid="api-key-name-input"
-              [(ngModel)]="apiKeyName"
+              [ngModel]="apiKeyName()"
+              (ngModelChange)="apiKeyName.set($event)"
             />
             <button
               class="btn btn-primary"
               type="submit"
               data-testid="create-key-submit"
-              [disabled]="creatingKey() || !apiKeyName.trim()"
+              [disabled]="creatingKey() || !apiKeyName().trim()"
             >
               Generate Key
             </button>
@@ -261,13 +264,13 @@ export class ProjectsSettingsPageComponent {
 
   readonly formatTimestamp = formatTimestamp;
 
-  projectName = '';
-  projectSlug = '';
-  projectDescription = '';
-  captureMode: CaptureMode = 'redacted';
-  slugEditedManually = false;
+  readonly projectName = signal('');
+  readonly projectSlug = signal('');
+  readonly projectDescription = signal('');
+  readonly captureMode = signal<CaptureMode>('redacted');
+  private slugEditedManually = false;
 
-  apiKeyName = '';
+  readonly apiKeyName = signal('');
 
   readonly sdkSnippet = computed(() => {
     const key = this.store.newlyCreatedKey()?.rawKey ?? 'evl_live_...';
@@ -283,27 +286,34 @@ export class ProjectsSettingsPageComponent {
   });
 
   onProjectNameChange(value: string): void {
+    this.projectName.set(value);
     if (!this.slugEditedManually) {
-      this.projectSlug = slugifyProjectName(value);
+      this.projectSlug.set(slugifyProjectName(value));
     }
   }
 
+  onProjectSlugChange(value: string): void {
+    this.slugEditedManually = true;
+    this.projectSlug.set(value);
+  }
+
   async submitProject(): Promise<void> {
-    if (!this.projectName.trim() || !this.projectSlug.trim()) {
+    if (!this.projectName().trim() || !this.projectSlug().trim()) {
       return;
     }
     this.creatingProject.set(true);
     try {
+      const description = this.projectDescription().trim();
       const created = await this.store.createProject({
-        name: this.projectName.trim(),
-        slug: this.projectSlug.trim(),
-        captureMode: this.captureMode,
-        ...(this.projectDescription.trim() ? { description: this.projectDescription.trim() } : {}),
+        name: this.projectName().trim(),
+        slug: this.projectSlug().trim(),
+        captureMode: this.captureMode(),
+        ...(description ? { description } : {}),
       });
       if (created) {
-        this.projectName = '';
-        this.projectSlug = '';
-        this.projectDescription = '';
+        this.projectName.set('');
+        this.projectSlug.set('');
+        this.projectDescription.set('');
         this.slugEditedManually = false;
       }
     } finally {
@@ -312,14 +322,14 @@ export class ProjectsSettingsPageComponent {
   }
 
   async submitApiKey(): Promise<void> {
-    if (!this.apiKeyName.trim()) {
+    if (!this.apiKeyName().trim()) {
       return;
     }
     this.creatingKey.set(true);
     try {
-      const created = await this.store.createApiKey(this.apiKeyName.trim());
+      const created = await this.store.createApiKey(this.apiKeyName().trim());
       if (created) {
-        this.apiKeyName = '';
+        this.apiKeyName.set('');
         this.copied.set(false);
       }
     } finally {

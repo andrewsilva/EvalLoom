@@ -22,4 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Local seeded demo API entrypoint (`@evalloom/api` `dev:demo`) for instant visual walkthroughs and E2E verification.
 - `@evalloom/evaluations` deterministic evaluation engine (`exact_match`, `contains`, `regex`, `json_schema`, `tool_call_accuracy`, `latency_threshold`, `cost_threshold`), JSONL dataset parser, and baseline-vs-candidate regression comparator ([ADR-0008](docs/adr/0008-deterministic-evaluation-engine-and-regression-gates.md)).
 - PostgreSQL migration `0001_evaluations_schema.sql`, `EvaluationService`, `/datasets` + `/evaluations` REST endpoints, and **Evaluations & Regression Gates** dashboard view in `@evalloom/web`.
+- `@evalloom/providers` vendor-neutral LLM provider abstraction (OpenAI, Anthropic, Google Gemini, DeepSeek, local Ollama, and OpenAI-compatible endpoints) over native `fetch` ([ADR-0009](docs/adr/0009-vendor-neutral-provider-abstraction-and-experiment-runner.md)).
+- PostgreSQL migration `0002_experiments_schema.sql`, `ExperimentService`, `/v1/providers` + `/v1/projects/:projectId/experiments` APIs, and **Cloud vs Local Experiments** workbench in `@evalloom/web`.
 - Engineering evolution tracker in `docs/EVOLUTION.md`.

@@ -1,17 +1,69 @@
+import type { LlmCompletionRequest, LlmCompletionResponse } from '@evalloom/contracts';
 import {
   AgentService,
   EvaluationService,
+  ExperimentService,
   ProjectService,
   TelemetryService,
+  type LlmExecutionPort,
 } from '@evalloom/core';
+import { createDefaultProviderRegistry } from '@evalloom/providers';
 import { createApp } from './app.js';
 import {
   InMemoryAgentRepository,
   InMemoryApiKeyRepository,
   InMemoryEvaluationRepository,
+  InMemoryExperimentRepository,
   InMemoryProjectRepository,
   InMemoryTelemetryRepository,
 } from './test-support/in-memory-repositories.js';
+
+function createDemoLlmPort(): LlmExecutionPort {
+  const realRegistry = createDefaultProviderRegistry();
+
+  return {
+    getCatalog() {
+      return realRegistry.getCatalog();
+    },
+    async complete(request: LlmCompletionRequest): Promise<LlmCompletionResponse> {
+      // Deterministic demo simulator so users can click "Run Experiment" in dev:demo without paid API keys.
+      const userText = request.messages.map((m) => m.content).join(' ').toLowerCase();
+      const isBilling = userText.includes('invoice') || userText.includes('billing');
+      const isTechnical = userText.includes('500') || userText.includes('webhook');
+
+      const category = isBilling
+        ? 'billing'
+        : isTechnical && request.provider !== 'ollama'
+          ? 'technical'
+          : isTechnical && request.model.includes('qwen')
+            ? 'technical'
+            : 'general';
+      const priority = category === 'general' ? 'medium' : 'high';
+      const latencyMs =
+        request.provider === 'ollama' ? 340 : request.provider === 'gemini' ? 490 : 640;
+
+      return {
+        provider: request.provider,
+        model: request.model,
+        content: JSON.stringify({ category, priority }),
+        toolCalls:
+          category === 'general'
+            ? [{ name: 'crm.lookup_customer', argumentsJson: '{}' }]
+            : [
+                { name: 'crm.lookup_customer', argumentsJson: '{}' },
+                { name: 'helpdesk.save_draft', argumentsJson: '{}' },
+              ],
+        usage: {
+          inputTokens: 210,
+          outputTokens: 32,
+          cachedInputTokens: 0,
+        },
+        latencyMs,
+        finishReason: 'stop',
+      };
+    },
+  };
+}
 
 /**
  * Local visual demo & E2E server backed by real Fastify 5 + real @evalloom/core services
@@ -27,11 +79,18 @@ async function main(): Promise<void> {
   const agents = new InMemoryAgentRepository();
   const telemetry = new InMemoryTelemetryRepository(agents);
   const evaluations = new InMemoryEvaluationRepository();
+  const experiments = new InMemoryExperimentRepository(evaluations);
 
   const projectService = new ProjectService({ projects, apiKeys });
   const agentService = new AgentService({ projects, agents });
   const telemetryService = new TelemetryService({ agents, telemetry });
   const evaluationService = new EvaluationService({ projects, telemetry, evaluations });
+  const experimentService = new ExperimentService({
+    projects,
+    evaluations: evaluationService,
+    experiments,
+    llm: createDemoLlmPort(),
+  });
 
   // Seed realistic sample project & executions through real domain use cases
   const supportProject = await projectService.createProject({
@@ -306,12 +365,52 @@ async function main(): Promise<void> {
     metadata: {},
   });
 
+  // Seed a comparative Cloud vs Local experiment
+  await experimentService.runExperiment(supportProject.id, {
+    name: 'Cloud vs Local Triage Benchmark',
+    description: 'Compares OpenAI gpt-4o-mini, Gemini 2.5 Flash, and local Ollama models on regression dataset',
+    datasetId: triageDataset.id,
+    markFirstAsBaseline: false,
+    evaluators: sharedEvaluators,
+    variants: [
+      {
+        name: 'openai-gpt4o-mini',
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        systemPrompt: 'Classify support tickets into JSON {category, priority}.',
+        promptTemplate: '{{input}}',
+        temperature: 0.1,
+        maxTokens: 256,
+      },
+      {
+        name: 'ollama-qwen25-7b',
+        provider: 'ollama',
+        model: 'qwen2.5:7b',
+        systemPrompt: 'Classify support tickets into JSON {category, priority}.',
+        promptTemplate: '{{input}}',
+        temperature: 0.1,
+        maxTokens: 256,
+      },
+      {
+        name: 'ollama-llama32',
+        provider: 'ollama',
+        model: 'llama3.2',
+        systemPrompt: 'Classify support tickets into JSON {category, priority}.',
+        promptTemplate: '{{input}}',
+        temperature: 0.1,
+        maxTokens: 256,
+      },
+    ],
+    metadata: { seeded: true },
+  });
+
   const app = await createApp({
     dependencies: {
       projectService,
       agentService,
       telemetryService,
       evaluationService,
+      experimentService,
       healthCheck: async () => true,
     },
     config: {

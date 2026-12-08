@@ -12,3 +12,4 @@ This directory tracks significant architectural decisions made in **EvalLoom** a
 | [0006](0006-sdk-fail-open-and-edge-privacy-design.md) | SDK Fail-Open and Edge Privacy Design | Accepted |
 | [0007](0007-open-source-governance-and-naming.md) | Open-Source Governance, Licensing, and Naming | Accepted |
 | [0008](0008-deterministic-evaluation-engine-and-regression-gates.md) | Deterministic Evaluation Engine and Regression Gates | Accepted |
+| [0009](0009-vendor-neutral-provider-abstraction-and-experiment-runner.md) | Vendor-Neutral LLM Provider Abstraction and Experiment Runner | Accepted |

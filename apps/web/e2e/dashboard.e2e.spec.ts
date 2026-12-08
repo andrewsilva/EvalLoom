@@ -44,9 +44,24 @@ test.describe('EvalLoom Operational Dashboard — E2E Vertical Flow', () => {
     await expect(page.getByTestId('evaluation-runs-table')).toContainText(
       'candidate-ollama-llama32'
     );
+    await page
+      .getByTestId('candidate-run-select')
+      .selectOption({ label: 'candidate-ollama-llama32 — 75.0%' });
     await page.getByTestId('compare-runs-btn').click();
     await expect(page.getByTestId('regression-result-banner')).toContainText('REGRESSION DETECTED');
     await expect(page.getByTestId('evaluator-diff-table')).toContainText('category-match');
+
+    // 2.6. Cloud vs Local Experiments Workbench
+    await page.getByTestId('nav-experiments').click();
+    await expect(page.getByTestId('providers-strip')).toContainText('Ollama (Local)');
+    await expect(page.getByTestId('experiment-matrix-card')).toContainText(
+      'Cloud vs Local Triage Benchmark'
+    );
+    await expect(page.getByTestId('experiment-variants-table')).toContainText('LOCAL $0');
+
+    await page.getByTestId('experiment-name-input').fill('E2E Live Benchmark');
+    await page.getByTestId('run-experiment-submit').click();
+    await expect(page.getByTestId('experiment-matrix-card')).toContainText('E2E Live Benchmark');
 
     // 3. Projects & API Keys workflow
     await page.getByTestId('nav-settings').click();

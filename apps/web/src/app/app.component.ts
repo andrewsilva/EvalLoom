@@ -69,6 +69,14 @@ import { DashboardStore } from './core/dashboard.store';
           </a>
           <a
             class="nav-link"
+            routerLink="/experiments"
+            routerLinkActive="active"
+            data-testid="nav-experiments"
+          >
+            Experiments
+          </a>
+          <a
+            class="nav-link"
             routerLink="/agents"
             routerLinkActive="active"
             data-testid="nav-agents"

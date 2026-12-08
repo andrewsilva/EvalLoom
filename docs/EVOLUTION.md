@@ -6,9 +6,9 @@ This document tracks the incremental engineering progress of **EvalLoom** across
 
 ## Current Status
 
-- **Active Phase:** Phase 3 — Evaluation Engine (Milestone 5 Complete; Phase 4 — Provider Abstraction & Experiment Runner next)
-- **Completed Milestones:** Milestone 0 (Governance & ADRs), Milestone 1 (Foundation), Milestone 2 (Ingestion & Query HTTP API), Milestone 3 (`@evalloom/sdk` & `examples/basic-agent`), Milestone 4 (`apps/web` Angular 22 Dashboard & Playwright E2E), Milestone 5 (`@evalloom/evaluations`, Datasets, Baselines & Regression Gates)
-- **Next Milestone:** Milestone 6 (Phase 4) — Provider Abstraction (`@evalloom/providers`: OpenAI, Anthropic, Gemini, DeepSeek, Ollama), LLM-as-a-Judge & Experiment Runner
+- **Active Phase:** Phase 4 — Provider Abstraction & Cloud-vs-Local Experiment Runner (Milestone 6 Complete; Phase 5 — Production Readiness next)
+- **Completed Milestones:** Milestone 0 (Governance & ADRs), Milestone 1 (Foundation), Milestone 2 (Ingestion & Query HTTP API), Milestone 3 (`@evalloom/sdk` & `examples/basic-agent`), Milestone 4 (`apps/web` Angular 22 Dashboard & Playwright E2E), Milestone 5 (`@evalloom/evaluations`, Datasets, Baselines & Regression Gates), Milestone 6 (`@evalloom/providers` & Cloud-vs-Local Experiment Runner)
+- **Next Phase:** Phase 5 — Production Readiness (Deterministic tool-call replay with recorded fixtures, CI/CD regression gate CLI, Valkey/BullMQ async worker option, npm publication of `@evalloom/sdk`)
 
 ---
 
@@ -112,6 +112,27 @@ This document tracks the incremental engineering progress of **EvalLoom** across
 | `nx run-many -t test`      | `contracts` (5), `evaluations` (3), `core` (12), `persistence` (2), `sdk` (3), `api` (5), `example-basic-agent` (1), `web` (3) | 34/34 tests passed                      |
 | `nx run web:e2e`           | Playwright Chromium E2E covering Overview, Traces/Redaction, Evaluations/Regression Gate, and Projects & API Keys              | 1/1 vertical suite passed (1.5s test)   |
 
+### Milestone 6 — Provider Abstraction & Cloud-vs-Local Experiment Runner (Phase 4) — Done
+
+- Documented [ADR-0009](adr/0009-vendor-neutral-provider-abstraction-and-experiment-runner.md) for zero-SDK vendor-neutral LLM adapters and Clean Architecture decoupling via `LlmExecutionPort`.
+- Added provider and experiment contracts (`ProviderKind`, `LlmCompletionRequest/Response`, `ProviderCatalogEntry`, `ExperimentVariantConfig`, `ExperimentSummary`, `ExperimentDetail`) to `@evalloom/contracts`.
+- Built `@evalloom/providers` (`packages/providers`, `scope:providers`) over native Node.js `fetch` supporting **OpenAI**, **Anthropic**, **Google Gemini**, **DeepSeek**, **Ollama (local `$0`)**, and **OpenAI-compatible** servers, verified with loopback HTTP wire tests (`providers.functional.spec.ts`).
+- Built `ExperimentService` in `@evalloom/core` executing multi-variant experiments over versioned datasets, persisting linked `EvaluationRun`s and computing quality/latency/cost highlights.
+- Added PostgreSQL migration [0002_experiments_schema.sql](../packages/persistence/migrations/0002_experiments_schema.sql) and `PgExperimentRepository` in `@evalloom/persistence`.
+- Exposed `GET /v1/providers` and `POST/GET /v1/projects/:projectId/experiments` in `@evalloom/api` with functional HTTP tests (`experiments.functional.spec.ts`).
+- Built **Cloud vs Local Experiments** workbench (`/experiments`) in `@evalloom/web` with provider status strip, live experiment runner form, and comparison matrix highlighting Best Quality, Fastest, and Lowest Cost (`LOCAL $0`).
+- Converted `ProjectsSettingsPageComponent` form state to Angular Signals for full zoneless consistency (surfaced by Playwright E2E).
+
+#### Verification Snapshot (Milestone 6)
+
+| Check                      | Scope                                                                                                                                           | Result                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `nx run-many -t build`     | `contracts`, `evaluations`, `providers`, `core`, `persistence`, `sdk`, `api`, `example-basic-agent`, `web`                                      | 9/9 passed                              |
+| `nx run-many -t typecheck` | `contracts`, `evaluations`, `providers`, `core`, `persistence`, `sdk`, `api`, `example-basic-agent`, `web`                                      | 9/9 passed                              |
+| `nx run-many -t lint`      | `contracts`, `evaluations`, `providers`, `core`, `persistence`, `sdk`, `api`, `example-basic-agent`, `web`                                      | 9/9 passed (ESLint boundaries enforced) |
+| `nx run-many -t test`      | `contracts` (5), `evaluations` (3), `providers` (2), `core` (12), `persistence` (2), `sdk` (3), `api` (6), `example-basic-agent` (1), `web` (3) | 37/37 tests passed                      |
+| `nx run web:e2e`           | Playwright Chromium E2E covering Overview, Traces/Redaction, Evaluations/Regression Gate, Live Experiments Workbench, and Projects & API Keys   | 1/1 vertical suite passed (1.3s test)   |
+
 ---
 
 ## Completed Milestones
@@ -122,8 +143,8 @@ This document tracks the incremental engineering progress of **EvalLoom** across
 - [x] **Milestone 3 — TypeScript SDK & Executable Example (`@evalloom/sdk`, `examples/basic-agent`)**
 - [x] **Milestone 4 — Operational Dashboard (`apps/web`) & Playwright E2E**
 - [x] **Milestone 5 — Evaluation Engine, Datasets & Regression Gates (`@evalloom/evaluations`, migration `0001`, API & UI)**
+- [x] **Milestone 6 — Provider Abstraction & Cloud-vs-Local Experiment Runner (`@evalloom/providers`, migration `0002`, API & UI)**
 
 ## Next Roadmap
 
-- [ ] **Phase 4 — Experimentation & Provider Abstraction:** `@evalloom/providers` (OpenAI, Anthropic, Gemini, DeepSeek, Ollama), LLM-as-a-judge evaluators, Cloud-vs-Local Experiment Runner, Valkey + BullMQ `apps/worker`, reproducible benchmarks.
-- [ ] **Phase 5 — Production Readiness:** Deterministic tool-call replay with recorded fixtures, CI/CD regression gate CLI, OLAP telemetry adapter path, npm publication of `@evalloom/sdk`.
+- [ ] **Phase 5 — Production Readiness:** Deterministic tool-call replay with recorded fixtures, CI/CD regression gate CLI, LLM-as-a-judge evaluator adapter, Valkey + BullMQ async worker option, OLAP telemetry adapter path, npm publication of `@evalloom/sdk`.

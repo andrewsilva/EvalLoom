@@ -5,16 +5,20 @@ import type {
   ApiKeySummary,
   CreateApiKeyInput,
   CreateDatasetInput,
+  CreateExperimentInput,
   CreateProjectInput,
   CreatedApiKey,
   Dataset,
   DatasetItem,
   EvaluationRunDetail,
   EvaluationRunSummary,
+  ExperimentDetail,
+  ExperimentSummary,
   ImportDatasetItemsInput,
   ListTracesResponse,
   MetricsOverview,
   Project,
+  ProviderCatalogEntry,
   RegisterAgentInput,
   RegressionComparison,
   SpanTreeNode,
@@ -222,6 +226,39 @@ export class ApiClientService {
       this.http.get<RegressionComparison>(
         `${this.baseUrl}/v1/projects/${projectId}/evaluations/compare`,
         { params }
+      )
+    );
+  }
+
+  async listProviders(): Promise<ProviderCatalogEntry[]> {
+    const res = await firstValueFrom(
+      this.http.get<{ items: ProviderCatalogEntry[] }>(`${this.baseUrl}/v1/providers`)
+    );
+    return res.items;
+  }
+
+  async listExperiments(projectId: string): Promise<ExperimentSummary[]> {
+    const res = await firstValueFrom(
+      this.http.get<{ items: ExperimentSummary[] }>(
+        `${this.baseUrl}/v1/projects/${projectId}/experiments`
+      )
+    );
+    return res.items;
+  }
+
+  getExperimentDetail(projectId: string, experimentId: string): Promise<ExperimentDetail> {
+    return firstValueFrom(
+      this.http.get<ExperimentDetail>(
+        `${this.baseUrl}/v1/projects/${projectId}/experiments/${experimentId}`
+      )
+    );
+  }
+
+  runExperiment(projectId: string, input: CreateExperimentInput): Promise<ExperimentDetail> {
+    return firstValueFrom(
+      this.http.post<ExperimentDetail>(
+        `${this.baseUrl}/v1/projects/${projectId}/experiments`,
+        input
       )
     );
   }

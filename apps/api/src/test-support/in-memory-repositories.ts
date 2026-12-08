@@ -12,6 +12,9 @@ import type {
   EvaluationResult,
   EvaluationRunDetail,
   EvaluationRunSummary,
+  ExperimentDetail,
+  ExperimentSummary,
+  ExperimentVariantResult,
   ListTracesQuery,
   ListTracesResponse,
   MetricsOverview,
@@ -27,7 +30,9 @@ import type {
   AgentRepository,
   ApiKeyRepository,
   CreateEvaluationRunStorageParams,
+  CreateExperimentStorageParams,
   EvaluationRepository,
+  ExperimentRepository,
   NormalizedSpanForStorage,
   ProjectRepository,
   StoredApiKey,
@@ -751,5 +756,91 @@ export class InMemoryEvaluationRepository implements EvaluationRepository {
     }
 
     return this.runs.get(runId) ?? null;
+  }
+}
+
+export class InMemoryExperimentRepository implements ExperimentRepository {
+  private readonly experiments = new Map<string, Omit<ExperimentSummary, 'datasetName'>>();
+  private readonly variantsByExperiment = new Map<string, ExperimentVariantResult[]>();
+
+  constructor(private readonly evaluations: InMemoryEvaluationRepository) {}
+
+  async createExperimentWithVariants(
+    params: CreateExperimentStorageParams
+  ): Promise<ExperimentDetail> {
+    const now = new Date().toISOString();
+    const experimentId = crypto.randomUUID();
+
+    const variants: ExperimentVariantResult[] = params.variants.map((v) => ({
+      id: crypto.randomUUID(),
+      experimentId,
+      variantName: v.variantName,
+      provider: v.provider,
+      model: v.model,
+      evaluationRunId: v.evaluationRunId,
+      passRate: v.passRate,
+      avgScore: v.avgScore,
+      avgDurationMs: v.avgDurationMs,
+      totalInputTokens: v.totalInputTokens,
+      totalOutputTokens: v.totalOutputTokens,
+      totalEstimatedCostUsd: v.totalEstimatedCostUsd,
+      errorCount: v.errorCount,
+      config: v.config,
+    }));
+
+    const record: Omit<ExperimentSummary, 'datasetName'> = {
+      id: experimentId,
+      projectId: params.projectId,
+      datasetId: params.datasetId,
+      name: params.name,
+      description: params.description,
+      status: params.status,
+      variantCount: variants.length,
+      highlights: params.highlights,
+      metadata: params.metadata,
+      createdAt: now,
+    };
+
+    this.experiments.set(experimentId, record);
+    this.variantsByExperiment.set(experimentId, variants);
+
+    const dataset = await this.evaluations.findDatasetById(params.projectId, params.datasetId);
+
+    return {
+      ...record,
+      datasetName: dataset?.name ?? 'unknown',
+      variants,
+    };
+  }
+
+  async listExperiments(projectId: string): Promise<ExperimentSummary[]> {
+    const items: ExperimentSummary[] = [];
+    for (const exp of this.experiments.values()) {
+      if (exp.projectId !== projectId) {
+        continue;
+      }
+      const dataset = await this.evaluations.findDatasetById(projectId, exp.datasetId);
+      items.push({
+        ...exp,
+        datasetName: dataset?.name ?? 'unknown',
+      });
+    }
+    return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getExperimentDetail(
+    projectId: string,
+    experimentId: string
+  ): Promise<ExperimentDetail | null> {
+    const exp = this.experiments.get(experimentId);
+    if (!exp || exp.projectId !== projectId) {
+      return null;
+    }
+    const dataset = await this.evaluations.findDatasetById(projectId, exp.datasetId);
+    return {
+      ...exp,
+      datasetName: dataset?.name ?? 'unknown',
+      variants: [...(this.variantsByExperiment.get(experimentId) ?? [])],
+    };
   }
 }

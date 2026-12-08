@@ -4,7 +4,9 @@ import {
   DatasetItemSchema,
   DatasetSchema,
   EvaluationRunSummarySchema,
+  ExperimentSummarySchema,
   ProjectSchema,
+  ProviderCatalogEntrySchema,
   SpanRecordSchema,
   TraceDetailSchema,
   type SpanTreeNode,
@@ -37,6 +39,11 @@ export const ProjectDatasetParamsSchema = z.object({
 export const ProjectRunParamsSchema = z.object({
   projectId: z.string().uuid(),
   runId: z.string().uuid(),
+});
+
+export const ProjectExperimentParamsSchema = z.object({
+  projectId: z.string().uuid(),
+  experimentId: z.string().uuid(),
 });
 
 export const ListRunsQuerySchema = z.object({
@@ -91,6 +98,14 @@ export const DatasetItemListResponseSchema = z.object({
 
 export const EvaluationRunListResponseSchema = z.object({
   items: z.array(EvaluationRunSummarySchema),
+});
+
+export const ProviderCatalogResponseSchema = z.object({
+  items: z.array(ProviderCatalogEntrySchema),
+});
+
+export const ExperimentListResponseSchema = z.object({
+  items: z.array(ExperimentSummarySchema),
 });
 
 export const SpanTreeNodeSchema: z.ZodType<SpanTreeNode> = z.lazy(() =>

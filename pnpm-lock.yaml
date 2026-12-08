@@ -47,6 +47,9 @@ importers:
       '@evalloom/persistence':
         specifier: workspace:*
         version: link:../../packages/persistence
+      '@evalloom/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@fastify/cors':
         specifier: ^11.4.3
         version: 11.4.3
@@ -163,6 +166,12 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+
+  packages/providers:
+    dependencies:
+      '@evalloom/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/sdk:
     dependencies:

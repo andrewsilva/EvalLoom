@@ -2,8 +2,12 @@ import type {
   CaptureMode,
   EvaluationRunStatus,
   EvaluatorConfig,
+  ExperimentHighlights,
+  ExperimentStatus,
+  ExperimentVariantConfig,
   JsonObject,
   JsonValue,
+  ProviderKind,
   SideEffectHint,
   SpanError,
   SpanKind,
@@ -266,6 +270,52 @@ export const evaluationResultsTable = pgTable(
   ]
 );
 
+export const experimentsTable = pgTable(
+  'experiments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projectsTable.id, { onDelete: 'cascade' }),
+    datasetId: uuid('dataset_id')
+      .notNull()
+      .references(() => datasetsTable.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
+    status: text('status').$type<ExperimentStatus>().notNull().default('completed'),
+    highlights: jsonb('highlights').$type<ExperimentHighlights>().notNull(),
+    metadata: jsonb('metadata').$type<JsonObject>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('experiments_project_created_idx').on(table.projectId, table.createdAt)]
+);
+
+export const experimentVariantsTable = pgTable(
+  'experiment_variants',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    experimentId: uuid('experiment_id')
+      .notNull()
+      .references(() => experimentsTable.id, { onDelete: 'cascade' }),
+    variantName: text('variant_name').notNull(),
+    provider: text('provider').$type<ProviderKind>().notNull(),
+    model: text('model').notNull(),
+    evaluationRunId: uuid('evaluation_run_id').references(() => evaluationRunsTable.id, {
+      onDelete: 'set null',
+    }),
+    passRate: doublePrecision('pass_rate').notNull().default(0),
+    avgScore: doublePrecision('avg_score').notNull().default(0),
+    avgDurationMs: doublePrecision('avg_duration_ms').notNull().default(0),
+    totalInputTokens: integer('total_input_tokens').notNull().default(0),
+    totalOutputTokens: integer('total_output_tokens').notNull().default(0),
+    totalEstimatedCostUsd: doublePrecision('total_estimated_cost_usd').notNull().default(0),
+    errorCount: integer('error_count').notNull().default(0),
+    config: jsonb('config').$type<ExperimentVariantConfig>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('experiment_variants_experiment_id_idx').on(table.experimentId)]
+);
+
 export const schema = {
   projectsTable,
   apiKeysTable,
@@ -276,4 +326,6 @@ export const schema = {
   datasetItemsTable,
   evaluationRunsTable,
   evaluationResultsTable,
+  experimentsTable,
+  experimentVariantsTable,
 };

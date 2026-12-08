@@ -11,13 +11,22 @@ import type {
   EvaluationRunStatus,
   EvaluationRunSummary,
   EvaluatorConfig,
+  ExperimentDetail,
+  ExperimentHighlights,
+  ExperimentStatus,
+  ExperimentSummary,
+  ExperimentVariantConfig,
   JsonObject,
   JsonValue,
   ListTracesQuery,
   ListTracesResponse,
+  LlmCompletionRequest,
+  LlmCompletionResponse,
   MetricsOverview,
   MetricsOverviewQuery,
   Project,
+  ProviderCatalogEntry,
+  ProviderKind,
   RegisterAgentInput,
   SideEffectHint,
   SpanError,
@@ -156,4 +165,41 @@ export interface EvaluationRepository {
   listRuns(projectId: string, datasetId?: string): Promise<EvaluationRunSummary[]>;
   getRunDetail(projectId: string, runId: string): Promise<EvaluationRunDetail | null>;
   setBaseline(projectId: string, runId: string): Promise<EvaluationRunSummary | null>;
+}
+
+export interface LlmExecutionPort {
+  complete(request: LlmCompletionRequest): Promise<LlmCompletionResponse>;
+  getCatalog(): ProviderCatalogEntry[];
+}
+
+export interface NewExperimentVariantStorageRecord {
+  variantName: string;
+  provider: ProviderKind;
+  model: string;
+  evaluationRunId: string | null;
+  passRate: number;
+  avgScore: number;
+  avgDurationMs: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalEstimatedCostUsd: number;
+  errorCount: number;
+  config: ExperimentVariantConfig;
+}
+
+export interface CreateExperimentStorageParams {
+  projectId: string;
+  datasetId: string;
+  name: string;
+  description: string | null;
+  status: ExperimentStatus;
+  highlights: ExperimentHighlights;
+  metadata: JsonObject;
+  variants: ReadonlyArray<NewExperimentVariantStorageRecord>;
+}
+
+export interface ExperimentRepository {
+  createExperimentWithVariants(params: CreateExperimentStorageParams): Promise<ExperimentDetail>;
+  listExperiments(projectId: string): Promise<ExperimentSummary[]>;
+  getExperimentDetail(projectId: string, experimentId: string): Promise<ExperimentDetail | null>;
 }
