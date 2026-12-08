@@ -175,6 +175,7 @@ This document tracks the incremental engineering progress of **EvalLoom** across
 - [x] **Milestone 5 — Evaluation Engine, Datasets & Regression Gates (`@evalloom/evaluations`, migration `0001`, API & UI)**
 - [x] **Milestone 6 — Provider Abstraction & Cloud-vs-Local Experiment Runner (`@evalloom/providers`, migration `0002`, API & UI)**
 - [x] **Milestone 7 — Deterministic Safe Replay, LLM-as-a-Judge, CI Regression Gate CLI & SDK Benchmark**
+- [x] **Release `v0.1.0` — Portfolio Polish, Real Dashboard Screenshots (`docs/assets`), Full PG Integration Tests & Playwright E2E in CI**
 
 ## Optional Scale-Out Track (Post-v0.1)
 

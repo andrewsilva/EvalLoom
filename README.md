@@ -1,135 +1,170 @@
 # EvalLoom
 
-**Open-source evaluation, observability, and experimentation platform for AI agents.**
+[![CI](https://github.com/andrewsilva/EvalLoom/actions/workflows/ci.yml/badge.svg)](https://github.com/andrewsilva/EvalLoom/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0_strict-3178c6.svg)](tsconfig.base.json)
+[![Node.js](https://img.shields.io/badge/Node.js-22%2B_LTS-339933.svg)](package.json)
 
-EvalLoom is a vendor-neutral engineering platform designed to trace, debug, evaluate, and benchmark AI agents across cloud and local LLM providers — built with Clean Architecture, strict TypeScript contracts, OpenTelemetry GenAI (`gen_ai.*`) alignment, and privacy-by-design defaults.
+**Open-source evaluation, observability, experimentation, and safe replay platform for AI agents.**
 
-> **Status:** All 5 core roadmap phases implemented (Observability, Evaluation Engine, Multi-Provider Cloud-vs-Local Experiments, Deterministic Safe Replay, LLM-as-a-Judge & CI Regression Gate CLI). APIs are pre-`v1.0` and ready for real-world testing. Track full engineering history in [docs/EVOLUTION.md](docs/EVOLUTION.md).
+EvalLoom is a vendor-neutral AI engineering platform built to trace, debug, evaluate, benchmark, and safely replay AI agents across cloud providers (**OpenAI, Anthropic, Google Gemini, DeepSeek, OpenAI-compatible**) and local models (**Ollama**) — built as a Clean Architecture monorepo with strict TypeScript contracts, OpenTelemetry GenAI (`gen_ai.*`) alignment, and privacy-by-design defaults.
+
+> **Release:** `v0.1.0` — All 5 core roadmap phases implemented (Observability, Evaluation Engine, Multi-Provider Cloud-vs-Local Experiments, Deterministic Safe Replay, LLM-as-a-Judge & CI Regression Gate CLI). Track full engineering history in [docs/EVOLUTION.md](docs/EVOLUTION.md).
 
 ---
 
-## Why EvalLoom?
+## Visual Walkthrough
 
-AI engineering teams need concrete answers before shipping agents to production:
+### Operational Overview & Hybrid Cloud/Local Metrics
+Real-time execution count, success rate, `P50 / P95 / P99` latency, token consumption, versioned USD cost (with `$0` tracking for local Ollama models), and tool call reliability:
 
-- Is my agent executing its multi-step workflow and tool calls accurately?
-- Why did a specific execution fail, retry, or stall?
-- Which model delivers the best cost-to-quality ratio for this workload?
-- Can a local model (via Ollama) replace a commercial API without breaking structured outputs or tool accuracy?
-- Did a prompt, model, or tool change introduce a regression?
+![EvalLoom Operational Overview](docs/assets/overview.png)
 
-EvalLoom focuses on four core engineering principles:
+### Hierarchical Trace Explorer, Edge Redaction & Safe Replay
+Inspect nested `agent` / `llm` / `tool` span waterfalls, audit `[REDACTED]` PII & secret payloads, and deterministically replay captured traces on another provider/model while blocking `mutating` / `external` tool side effects using recorded fixtures:
 
-1. **OpenTelemetry GenAI (`gen_ai.*`) Alignment:** First-class support for standardized GenAI, agent, tool, and MCP attributes alongside an ergonomic TypeScript SDK.
-2. **Fail-Open SDK & Edge Privacy:** Telemetry must never crash the instrumented agent. The `@evalloom/sdk` buffers asynchronously, redacts secrets/PII at the edge by default, and drops gracefully if the collector is unreachable.
-3. **Cloud-to-Local Experimentation (Planned — Phase 3/4):** Convert captured traces into versioned evaluation datasets and compare cloud providers against local Ollama models on accuracy, latency, and cost.
-4. **Deterministic Tool-Call Replay (Planned — Phase 4/5):** Re-run agent reasoning loops with recorded tool fixtures to prevent unintended external side effects.
+![EvalLoom Trace Explorer and Safe Replay](docs/assets/trace-explorer-replay.png)
+
+### Automated Evaluations & Regression Gates
+Promote captured production traces or JSONL files into versioned datasets, run deterministic + pluggable `llm_judge` evaluators, and catch quality, latency, or cost regressions against baselines:
+
+![EvalLoom Evaluations and Regression Gates](docs/assets/evaluations-regression.png)
+
+### Cloud vs Local Experiment Workbench
+Benchmark prompts and models side by side across commercial cloud APIs and local Ollama models, automatically highlighting Best Quality, Fastest, and Lowest Cost (`LOCAL $0`):
+
+![EvalLoom Cloud vs Local Experiments](docs/assets/experiments-matrix.png)
+
+---
+
+## Core Engineering Principles
+
+1. **OpenTelemetry GenAI (`gen_ai.*`) Alignment:** Standardized semantic attributes for models, tokens, agents, tools, and MCP metadata without vendor lock-in.
+2. **Fail-Open SDK & Edge Privacy ([ADR-0006](docs/adr/0006-sdk-fail-open-and-edge-privacy-design.md)):** `@evalloom/sdk` propagates context via `AsyncLocalStorage`, redacts secrets/PII at the edge before leaving the host process, batches asynchronously with bounded retries, and **never crashes the monitored agent** on collector outages.
+3. **Trace-to-Dataset & Deterministic Regression Gates ([ADR-0008](docs/adr/0008-deterministic-evaluation-engine-and-regression-gates.md)):** Turn real production traces into versioned regression suites evaluated by 7 reproducible deterministic evaluators + pluggable `llm_judge`, with a CI-ready `evalloom-gate` CLI.
+4. **Vendor-Neutral Multi-Provider Abstraction ([ADR-0009](docs/adr/0009-vendor-neutral-provider-abstraction-and-experiment-runner.md)):** Zero heavy vendor SDK dependencies in `@evalloom/core`; native `fetch` adapters in `@evalloom/providers` for OpenAI, Anthropic, Gemini, DeepSeek, Ollama, and OpenAI-compatible servers.
+5. **Deterministic Safe Replay ([ADR-0010](docs/adr/0010-deterministic-tool-replay-and-ci-regression-gates.md)):** Re-run captured LLM reasoning steps against alternative models while simulating all `tool` spans from recorded fixtures so `mutating`/`external` side effects never fire accidentally.
 
 ---
 
 ## Architecture Overview
 
-EvalLoom starts as a **Modular Monolith** inside an Nx monorepo with strict module boundary enforcement:
+EvalLoom is organized as a **Modular Monolith** inside an Nx 24 + pnpm monorepo with statically enforced ESLint module boundaries (`@nx/enforce-module-boundaries`):
 
 ```text
 ├── apps/
-│   ├── api/                 # Fastify v5 HTTP API, Zod v4 validation, OpenAPI
-│   └── web/                 # Angular v22 operational dashboard
+│   ├── api/                 # Fastify 5 HTTP API, Zod 4 validation, OpenAPI 3.1 (/docs)
+│   └── web/                 # Angular 22 (zoneless + Signals) operational dashboard + Playwright E2E
 ├── packages/
-│   ├── contracts/           # Zod v4 schemas, shared types, gen_ai.* semantics
-│   ├── core/                # Domain entities, ports, redaction, pricing, use cases
-│   ├── persistence/         # Drizzle ORM + PostgreSQL repository adapters
-│   └── sdk/                 # Fail-open TypeScript instrumentation SDK (@evalloom/sdk)
+│   ├── contracts/           # Zod 4 schemas, shared types, gen_ai.* semantics
+│   ├── evaluations/         # Pure deterministic evaluators, JSONL parser, llm_judge & regression comparator
+│   ├── providers/           # Native fetch adapters: OpenAI, Anthropic, Gemini, DeepSeek, Ollama
+│   ├── core/                # Zero-infra domain services, ports, redaction, pricing, span trees, replay
+│   ├── persistence/         # Drizzle ORM + PostgreSQL 18 migrations (0000–0002) & repositories
+│   └── sdk/                 # Fail-open TypeScript SDK (@evalloom/sdk) + CI gate CLI (evalloom-gate)
 ├── examples/
-│   └── basic-agent/         # Executable instrumented agent example
+│   └── basic-agent/         # Executable hybrid cloud/local instrumented agent example
+├── benchmarks/
+│   └── sdk-overhead.mts     # Reproducible @evalloom/sdk micro-benchmark
 └── docs/
     ├── architecture/        # Architecture diagrams & domain model
-    └── adr/                 # Architecture Decision Records (ADR-001+)
+    ├── adr/                 # Architecture Decision Records (ADR-0001 through ADR-0010)
+    └── EVOLUTION.md         # Milestone-by-milestone engineering & verification log
 ```
 
-See [docs/architecture/overview.md](docs/architecture/overview.md) and [docs/adr/](docs/adr/) for detailed design decisions and trade-offs.
+See [docs/architecture/overview.md](docs/architecture/overview.md) and [docs/adr/README.md](docs/adr/README.md) for all architecture decisions and trade-offs.
 
 ---
 
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Monorepo | Nx 24 + pnpm |
-| Language | TypeScript 6.0 (strict mode) |
-| Backend API | Node.js LTS + Fastify 5 + Zod 4 + OpenAPI |
-| Database & ORM | PostgreSQL 18 + Drizzle ORM |
-| Front-end | Angular 22 (standalone + Signals) |
-| Testing | Vitest 5 (unit/integration) + Playwright (E2E) |
-| Local Infra | Docker Compose |
-
----
-
-## Local Development Quickstart
+## Quickstart
 
 ### Prerequisites
 
-- **Node.js** `>=22.22.3` (v22 LTS / v24 LTS / v26 LTS)
-- **pnpm** `10.x`
-- **Docker** (with Docker Compose v2)
+- **Node.js** `>=22.22.3` (v22+ LTS)
+- **pnpm** `10.x` (via `corepack pnpm` or `corepack enable`)
+- **Docker** (optional — only needed for persistent PostgreSQL mode)
 
-### Setup & Verification
+### Option A — Instant Visual Demo (No Docker Required)
+
+Run the real Fastify 5 API + real `@evalloom/core` domain services pre-seeded with traces, datasets, baselines, and cloud-vs-local experiments:
 
 ```bash
-# 1. Copy local environment defaults
-cp .env.example .env
-
-# 2. Start PostgreSQL locally
-docker compose up -d
-
-# 3. Install workspace dependencies
+# 1. Install dependencies & build packages
 pnpm install
-
-# 4. Run SQL migrations
-pnpm --filter @evalloom/persistence db:migrate
-
-# 5. Build, lint, typecheck, and run unit tests
 pnpm build
-pnpm lint
-pnpm typecheck
-pnpm test
 
-# 6. Start the Ingestion & Query API (OpenAPI UI at http://localhost:3100/docs)
-DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm --filter @evalloom/api dev
-# (Or run the seeded in-memory demo API without Docker: pnpm --filter @evalloom/api dev:demo)
+# 2. Terminal 1 — Start the seeded demo API (OpenAPI UI at http://localhost:3100/docs)
+pnpm --filter @evalloom/api dev:demo
 
-# 7. Start the Angular Operational Dashboard (http://localhost:4200)
+# 3. Terminal 2 — Start the Angular 22 dashboard (http://localhost:4200)
 pnpm --filter @evalloom/web serve
 
-# 8. Run the instrumented example agent (set EVALLOOM_API_KEY after creating a project & API key)
-EVALLOOM_ENDPOINT=http://localhost:3100 EVALLOOM_API_KEY=evl_live_... pnpm --filter @evalloom/example-basic-agent start
+# 4. Terminal 3 (optional) — Send live telemetry from the example agent
+EVALLOOM_ENDPOINT=http://localhost:3100 \
+EVALLOOM_API_KEY=<key printed in Terminal 1> \
+pnpm --filter @evalloom/example-basic-agent start
+```
 
-# 9. Run Playwright E2E vertical smoke test (isolated ports 3109/4209)
-pnpm e2e
+### Option B — Full Local Stack with PostgreSQL 18
 
-# 10. Run reproducible @evalloom/sdk overhead micro-benchmark
-pnpm bench:sdk
-
-# 11. Run PostgreSQL integration tests
-DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm test:integration
+```bash
+cp .env.example .env
+docker compose up -d
+pnpm install
+pnpm --filter @evalloom/persistence db:migrate
+pnpm --filter @evalloom/api dev
+pnpm --filter @evalloom/web serve
 ```
 
 ---
 
-## Roadmap
+## CI/CD Regression Gate CLI
 
-- **Phase 0 — Discovery & Architecture:** Competitive analysis, ADRs 001–007, minimal domain model, MVP scope.
-- **Phase 1 — Foundation:** Nx monorepo, PostgreSQL via Docker Compose, `@evalloom/contracts`, `@evalloom/core`, `@evalloom/persistence`, CI pipeline.
-- **Phase 2 — Observability (MVP v0.1):** Ingestion API, API key auth, `@evalloom/sdk`, executable agent example, Angular trace explorer & metrics dashboard, E2E verification.
-- **Phase 3 — Evaluation:** Datasets, deterministic & LLM-as-a-judge evaluators, baselines, async worker queue (Valkey/BullMQ).
-- **Phase 4 — Experimentation:** Provider abstraction (OpenAI, Anthropic, Gemini, DeepSeek, Ollama), cloud-vs-local workbench, benchmarks.
-- **Phase 5 — Production Readiness:** Deterministic tool replay, CI/CD regression gates, OLAP telemetry adapter path, npm SDK publishing.
+Block pull requests or deployments automatically when a candidate evaluation run regresses in pass rate, latency, or cost:
+
+```bash
+evalloom-gate \
+  --endpoint http://localhost:3100 \
+  --project <project-uuid> \
+  --baseline <baseline-run-uuid> \
+  --candidate <candidate-run-uuid> \
+  --max-pass-rate-drop 0.02 \
+  --max-latency-increase 0.25 \
+  --max-cost-increase 0.25
+```
+
+Exit codes: `0` = all gates passed, `1` = regression detected, `2` = configuration/transport error.
 
 ---
 
-## Contributing
+## Verification & Measured Benchmarks
 
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md) before opening a pull request.
+```bash
+pnpm build             # Build all 9 workspace projects
+pnpm typecheck         # TypeScript 6.0 strict typechecking
+pnpm lint              # ESLint 10 + @nx/enforce-module-boundaries
+pnpm test              # 40 unit & functional tests across 9 projects (Vitest 5)
+pnpm e2e               # Playwright Chromium vertical E2E (isolated ports 3109/4209)
+pnpm bench:sdk         # Reproducible SDK overhead benchmark
+DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm test:integration
+```
+
+### Measured `@evalloom/sdk` Overhead (`pnpm bench:sdk`)
+
+| Metric | Measured Result |
+|---|---|
+| Environment | Node `v22.23.1` · `win32 x64` · AMD Ryzen 5 7600 6-Core |
+| Workload | `2,000` `llmSpan` calls (`captureMode=redacted` with secret/PII redaction, `AsyncLocalStorage`, `batchSize=200`) |
+| Uninstrumented baseline | `0.55 ms` |
+| SDK enqueue + edge redaction overhead | **`29.2 µs / span`** (`58.99 ms` total) |
+| End-to-end throughput (with 10 loopback HTTP batches) | **`9,484 spans / sec`** (`210.88 ms`, `0` dropped, `0` failed, `+9.18 MB` heap delta) |
+| Limitations | Measured against a loopback HTTP collector without PostgreSQL write latency, on a single Node.js event loop. |
+
+---
+
+## Contributing & Security
+
+Contributions are welcome! Please review [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md) before opening a pull request.
 
 ## License
 

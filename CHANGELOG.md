@@ -7,24 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
+First end-to-end vertical release covering Phases 0–5: Observability, Evaluation Engine, Multi-Provider Cloud-vs-Local Experiments, Deterministic Safe Replay, LLM-as-a-Judge, and CI/CD Regression Gates.
+
 ### Added
-- Project governance baseline (`LICENSE` Apache 2.0, `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, GitHub templates).
-- Initial architecture documentation and ADRs (`docs/adr/0001`–`0007`).
-- Nx 24 monorepo with pnpm workspaces, TypeScript 6.0 strict mode, ESLint module boundary enforcement, Vitest 5, and GitHub Actions CI.
-- Local PostgreSQL 18 infrastructure via Docker Compose and `.env.example`.
-- `@evalloom/contracts` package with Zod 4 schemas aligned to OpenTelemetry GenAI (`gen_ai.*`) semantic conventions.
-- `@evalloom/core` domain package with Clean Architecture ports, API key SHA-256 hashing, recursive secret/PII redaction, versioned model pricing, span tree reconstruction, and use cases.
-- `@evalloom/persistence` package with Drizzle ORM PostgreSQL schema, SQL migration runner, idempotent batch ingestion, SQL percentile metrics, and integration test suite.
-- `@evalloom/api` Fastify 5 HTTP service with Zod 4 validation, OpenAPI 3.1 docs (`/docs`), API key authentication, rate limiting, project/agent/telemetry/metrics endpoints, and functional HTTP test suite.
-- `@evalloom/sdk` fail-open TypeScript instrumentation SDK with `AsyncLocalStorage` context propagation, edge secret/PII redaction, bounded batching with exponential backoff retries, OTel GenAI (`gen_ai.*`) helpers, and functional HTTP test suite.
-- `examples/basic-agent` executable multi-step instrumented agent demonstrating hybrid cloud/local LLM spans, tool spans, and error capture.
-- `@evalloom/web` Angular 22 (zoneless + Signals) operational dashboard with KPI overview, model/agent performance breakdowns, filterable trace explorer, hierarchical span waterfall & payload inspector, agent registry, project/API key management, and Playwright Chromium E2E test suite.
-- Local seeded demo API entrypoint (`@evalloom/api` `dev:demo`) for instant visual walkthroughs and E2E verification.
-- `@evalloom/evaluations` deterministic evaluation engine (`exact_match`, `contains`, `regex`, `json_schema`, `tool_call_accuracy`, `latency_threshold`, `cost_threshold`), JSONL dataset parser, and baseline-vs-candidate regression comparator ([ADR-0008](docs/adr/0008-deterministic-evaluation-engine-and-regression-gates.md)).
-- PostgreSQL migration `0001_evaluations_schema.sql`, `EvaluationService`, `/datasets` + `/evaluations` REST endpoints, and **Evaluations & Regression Gates** dashboard view in `@evalloom/web`.
-- `@evalloom/providers` vendor-neutral LLM provider abstraction (OpenAI, Anthropic, Google Gemini, DeepSeek, local Ollama, and OpenAI-compatible endpoints) over native `fetch` ([ADR-0009](docs/adr/0009-vendor-neutral-provider-abstraction-and-experiment-runner.md)).
-- PostgreSQL migration `0002_experiments_schema.sql`, `ExperimentService`, `/v1/providers` + `/v1/projects/:projectId/experiments` APIs, and **Cloud vs Local Experiments** workbench in `@evalloom/web`.
-- Deterministic Safe Trace Replay (`ReplayService`, `POST /v1/projects/:projectId/traces/:traceId/replay`, and Trace Explorer **Safe Replay** UI) simulating recorded tool fixtures and blocking `mutating`/`external` side effects ([ADR-0010](docs/adr/0010-deterministic-tool-replay-and-ci-regression-gates.md)).
-- Pluggable `llm_judge` evaluator (`evaluateWithLlmJudge`) in `@evalloom/evaluations` wired into `EvaluationService`.
-- CI/CD regression gate CLI (`evalloom-gate` / `runRegressionGate`) in `@evalloom/sdk` and reproducible SDK overhead benchmark (`benchmarks/sdk-overhead.mts`, `pnpm bench:sdk`).
-- Engineering evolution tracker in `docs/EVOLUTION.md`.
+- **Governance & Architecture:** Apache 2.0 license, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, GitHub templates, [ADR-0001 through ADR-0010](docs/adr/README.md), architecture overview, and milestone tracker ([docs/EVOLUTION.md](docs/EVOLUTION.md)).
+- **Monorepo & CI:** Nx 24 + pnpm 10 workspace, TypeScript 6.0 strict mode, ESLint 10 module boundaries, Vitest 5, PostgreSQL 18 Docker Compose setup, and GitHub Actions CI running build, lint, typecheck, unit tests, PostgreSQL integration tests, and Playwright Chromium E2E.
+- **`@evalloom/contracts`:** Zod 4 schemas aligned to OpenTelemetry GenAI (`gen_ai.*` / `mcp.*`) semantic conventions for projects, API keys, agents, traces, spans, metrics, datasets, evaluators, experiments, and trace replay.
+- **`@evalloom/core`:** Zero-infrastructure domain services (`ProjectService`, `AgentService`, `TelemetryService`, `EvaluationService`, `ExperimentService`, `ReplayService`), timing-safe SHA-256 API key hashing, recursive secret/PII redaction, versioned pricing (with `$0` for local Ollama), and cycle-safe `buildSpanTree`.
+- **`@evalloom/persistence`:** Drizzle ORM PostgreSQL 18 schema, versioned transactional SQL migrations (`0000`–`0002`), idempotent batch span ingestion, SQL `percentile_cont` P50/P95/P99 queries, and PostgreSQL integration test suite.
+- **`@evalloom/evaluations`:** 7 deterministic evaluators (`exact_match`, `contains`, `regex`, `json_schema`, `tool_call_accuracy`, `latency_threshold`, `cost_threshold`), pluggable `llm_judge`, JSONL parser, and baseline-vs-candidate regression comparator.
+- **`@evalloom/providers`:** Vendor-neutral native `fetch` adapters for OpenAI, Anthropic, Google Gemini, DeepSeek, local Ollama, and OpenAI-compatible servers.
+- **`@evalloom/sdk` & `examples/basic-agent`:** Fail-open TypeScript SDK (`AsyncLocalStorage`, edge redaction, bounded batching with exponential backoff retries), `evalloom-gate` CI regression gate CLI, executable hybrid-LLM example agent, and reproducible overhead micro-benchmark (`pnpm bench:sdk`).
+- **`@evalloom/api`:** Fastify 5 HTTP API with Zod 4 type provider, OpenAPI 3.1 docs (`/docs`), API key auth, rate limiting, project/agent/telemetry/dataset/evaluation/experiment/replay endpoints, and seeded `dev:demo` server.
+- **`@evalloom/web`:** Angular 22 (zoneless + Signals) operational dashboard with Overview KPIs, hierarchical Trace Explorer & Safe Replay panel, Evaluations & Regression Gates, Cloud-vs-Local Experiments workbench, Agent Registry, Projects & API Keys, and Playwright Chromium E2E suite.

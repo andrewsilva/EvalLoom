@@ -64,3 +64,32 @@ jobs:
         env:
           DATABASE_URL: postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom_test
         run: pnpm nx run-many -t test:integration --skip-nx-cache
+
+  e2e:
+    name: Playwright E2E Vertical Flow
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        run: pnpm nx run-many -t build
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @evalloom/web exec playwright install --with-deps chromium
+
+      - name: Run Playwright E2E suite
+        run: pnpm e2e

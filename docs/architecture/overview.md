@@ -1,4 +1,4 @@
-# EvalLoom — Architecture Overview (MVP v0.1)
+# EvalLoom — Architecture Overview (v0.1.0)
 
 ## Design Philosophy
 
@@ -8,14 +8,19 @@ EvalLoom is built as a **Modular Monolith** following **Clean Architecture** and
 
 ```mermaid
 flowchart TD
-    SDK["@evalloom/sdk"] --> Contracts["@evalloom/contracts"]
+    Example["examples/basic-agent"] --> SDK["@evalloom/sdk"]
+    SDK --> Contracts["@evalloom/contracts"]
     Web["apps/web (Angular 22)"] --> Contracts
     API["apps/api (Fastify 5)"] --> Contracts
     API --> Core["@evalloom/core"]
     API --> Persistence["@evalloom/persistence"]
+    API --> Providers["@evalloom/providers"]
     Persistence --> Core
     Persistence --> Contracts
+    Providers --> Contracts
+    Core --> Evaluations["@evalloom/evaluations"]
     Core --> Contracts
+    Evaluations --> Contracts
 ```
 
 Module boundaries are statically enforced via Nx ESLint rules (`@nx/enforce-module-boundaries`).

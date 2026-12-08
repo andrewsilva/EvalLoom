@@ -1,9 +1,19 @@
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+
+const CAPTURE_SCREENSHOTS = process.env.CAPTURE_DOCS_SCREENSHOTS === '1';
+const ASSETS_DIR = resolve(process.cwd(), '..', '..', 'docs', 'assets');
 
 test.describe('EvalLoom Operational Dashboard — E2E Vertical Flow', () => {
   test('renders operational metrics, explores hierarchical span tree with redaction, and manages projects/keys', async ({
     page,
   }) => {
+    if (CAPTURE_SCREENSHOTS) {
+      mkdirSync(ASSETS_DIR, { recursive: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+
     // 1. Operational Overview backed by real Fastify 5 API
     await page.goto('/overview');
 
@@ -15,6 +25,10 @@ test.describe('EvalLoom Operational Dashboard — E2E Vertical Flow', () => {
     await expect(modelTable).toContainText('llama3.2');
     await expect(modelTable).toContainText('LOCAL $0');
     await expect(modelTable).toContainText('gpt-4o-mini');
+
+    if (CAPTURE_SCREENSHOTS) {
+      await page.screenshot({ path: resolve(ASSETS_DIR, 'overview.png'), fullPage: true });
+    }
 
     // 2. Traces list filtering and Hierarchical Span Explorer
     await page.getByTestId('nav-traces').click();
@@ -45,6 +59,13 @@ test.describe('EvalLoom Operational Dashboard — E2E Vertical Flow', () => {
     await expect(replayBox).toContainText('1 side effect(s) blocked');
     await expect(replayBox).toContainText('helpdesk.save_draft');
 
+    if (CAPTURE_SCREENSHOTS) {
+      await page.screenshot({
+        path: resolve(ASSETS_DIR, 'trace-explorer-replay.png'),
+        fullPage: true,
+      });
+    }
+
     // 2.5. Evaluations & Regression Gate comparison (OpenAI baseline vs Ollama candidate)
     await page.getByTestId('nav-evaluations').click();
     await expect(page.getByTestId('evaluation-runs-table')).toContainText('baseline-gpt4o-mini-v1');
@@ -58,6 +79,13 @@ test.describe('EvalLoom Operational Dashboard — E2E Vertical Flow', () => {
     await expect(page.getByTestId('regression-result-banner')).toContainText('REGRESSION DETECTED');
     await expect(page.getByTestId('evaluator-diff-table')).toContainText('category-match');
 
+    if (CAPTURE_SCREENSHOTS) {
+      await page.screenshot({
+        path: resolve(ASSETS_DIR, 'evaluations-regression.png'),
+        fullPage: true,
+      });
+    }
+
     // 2.6. Cloud vs Local Experiments Workbench
     await page.getByTestId('nav-experiments').click();
     await expect(page.getByTestId('providers-strip')).toContainText('Ollama (Local)');
@@ -65,6 +93,13 @@ test.describe('EvalLoom Operational Dashboard — E2E Vertical Flow', () => {
       'Cloud vs Local Triage Benchmark'
     );
     await expect(page.getByTestId('experiment-variants-table')).toContainText('LOCAL $0');
+
+    if (CAPTURE_SCREENSHOTS) {
+      await page.screenshot({
+        path: resolve(ASSETS_DIR, 'experiments-matrix.png'),
+        fullPage: true,
+      });
+    }
 
     await page.getByTestId('experiment-name-input').fill('E2E Live Benchmark');
     await page.getByTestId('run-experiment-submit').click();
