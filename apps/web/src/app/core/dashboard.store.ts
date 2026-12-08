@@ -1,0 +1,278 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import type {
+  Agent,
+  ApiKeySummary,
+  CreateProjectInput,
+  CreatedApiKey,
+  ListTracesResponse,
+  MetricsOverview,
+  Project,
+  RegisterAgentInput,
+  TraceStatus,
+} from '@evalloom/contracts';
+import { ApiClientService, type TraceDetailWithTree } from './api-client.service';
+
+export interface TraceFiltersState {
+  status: TraceStatus | '';
+  agentId: string;
+  search: string;
+  limit: number;
+  offset: number;
+}
+
+@Injectable({ providedIn: 'root' })
+export class DashboardStore {
+  private readonly api = inject(ApiClientService);
+
+  readonly apiHealthy = signal<boolean | null>(null);
+  readonly apiVersion = signal<string>('');
+  readonly loading = signal<boolean>(false);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly projects = signal<Project[]>([]);
+  readonly activeProjectId = signal<string | null>(null);
+
+  readonly metrics = signal<MetricsOverview | null>(null);
+  readonly tracesPage = signal<ListTracesResponse>({
+    items: [],
+    total: 0,
+    limit: 25,
+    offset: 0,
+  });
+  readonly agents = signal<Agent[]>([]);
+  readonly apiKeys = signal<ApiKeySummary[]>([]);
+  readonly newlyCreatedKey = signal<CreatedApiKey | null>(null);
+
+  readonly selectedTrace = signal<TraceDetailWithTree | null>(null);
+  readonly loadingTraceDetail = signal<boolean>(false);
+
+  readonly traceFilters = signal<TraceFiltersState>({
+    status: '',
+    agentId: '',
+    search: '',
+    limit: 25,
+    offset: 0,
+  });
+
+  readonly activeProject = computed<Project | null>(() => {
+    const id = this.activeProjectId();
+    return this.projects().find((p) => p.id === id) ?? null;
+  });
+
+  readonly filteredTraces = computed(() => {
+    const query = this.traceFilters().search.trim().toLowerCase();
+    const items = this.tracesPage().items;
+    if (!query) {
+      return items;
+    }
+    return items.filter(
+      (trace) =>
+        trace.name.toLowerCase().includes(query) ||
+        trace.externalTraceId.toLowerCase().includes(query) ||
+        (trace.agentName?.toLowerCase().includes(query) ?? false) ||
+        (trace.errorMessage?.toLowerCase().includes(query) ?? false)
+    );
+  });
+
+  async initialize(): Promise<void> {
+    this.loading.set(true);
+    this.errorMessage.set(null);
+
+    try {
+      const health = await this.api.getHealth();
+      this.apiHealthy.set(health.status === 'ok');
+      this.apiVersion.set(health.version);
+    } catch {
+      this.apiHealthy.set(false);
+    }
+
+    try {
+      const projects = await this.api.listProjects();
+      this.projects.set(projects);
+
+      const currentId = this.activeProjectId();
+      const targetId =
+        currentId && projects.some((p) => p.id === currentId)
+          ? currentId
+          : (projects[0]?.id ?? null);
+
+      this.activeProjectId.set(targetId);
+      if (targetId) {
+        await this.refreshActiveProjectData();
+      }
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  async selectProject(projectId: string): Promise<void> {
+    if (projectId === this.activeProjectId()) {
+      return;
+    }
+    this.activeProjectId.set(projectId);
+    this.selectedTrace.set(null);
+    this.newlyCreatedKey.set(null);
+    this.traceFilters.update((prev) => ({ ...prev, agentId: '', offset: 0 }));
+    await this.refreshActiveProjectData();
+  }
+
+  async refreshActiveProjectData(): Promise<void> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return;
+    }
+
+    this.loading.set(true);
+    this.errorMessage.set(null);
+
+    const filters = this.traceFilters();
+    try {
+      const [metrics, traces, agents, apiKeys] = await Promise.all([
+        this.api.getMetricsOverview(projectId, filters.agentId || undefined),
+        this.api.listTraces(projectId, {
+          status: filters.status || undefined,
+          agentId: filters.agentId || undefined,
+          limit: filters.limit,
+          offset: filters.offset,
+        }),
+        this.api.listAgents(projectId),
+        this.api.listApiKeys(projectId),
+      ]);
+
+      this.metrics.set(metrics);
+      this.tracesPage.set(traces);
+      this.agents.set(agents);
+      this.apiKeys.set(apiKeys);
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  async updateTraceFilters(patch: Partial<TraceFiltersState>): Promise<void> {
+    const prev = this.traceFilters();
+    const shouldRefetch =
+      patch.status !== undefined ||
+      patch.agentId !== undefined ||
+      patch.limit !== undefined ||
+      patch.offset !== undefined;
+
+    this.traceFilters.set({
+      ...prev,
+      ...patch,
+      offset: patch.offset !== undefined ? patch.offset : shouldRefetch ? 0 : prev.offset,
+    });
+
+    if (shouldRefetch) {
+      await this.refreshActiveProjectData();
+    }
+  }
+
+  async loadTraceDetail(traceId: string): Promise<void> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return;
+    }
+
+    this.loadingTraceDetail.set(true);
+    this.errorMessage.set(null);
+    try {
+      const detail = await this.api.getTraceDetail(projectId, traceId);
+      this.selectedTrace.set(detail);
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+    } finally {
+      this.loadingTraceDetail.set(false);
+    }
+  }
+
+  async createProject(input: CreateProjectInput): Promise<Project | null> {
+    this.errorMessage.set(null);
+    try {
+      const project = await this.api.createProject(input);
+      this.projects.update((list) => [project, ...list]);
+      this.activeProjectId.set(project.id);
+      this.selectedTrace.set(null);
+      this.newlyCreatedKey.set(null);
+      await this.refreshActiveProjectData();
+      return project;
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+      return null;
+    }
+  }
+
+  async createApiKey(name: string): Promise<CreatedApiKey | null> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return null;
+    }
+    this.errorMessage.set(null);
+    try {
+      const created = await this.api.createApiKey(projectId, { name });
+      this.newlyCreatedKey.set(created);
+      const keys = await this.api.listApiKeys(projectId);
+      this.apiKeys.set(keys);
+      return created;
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+      return null;
+    }
+  }
+
+  async revokeApiKey(keyId: string): Promise<void> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return;
+    }
+    this.errorMessage.set(null);
+    try {
+      await this.api.revokeApiKey(projectId, keyId);
+      const keys = await this.api.listApiKeys(projectId);
+      this.apiKeys.set(keys);
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+    }
+  }
+
+  async registerAgent(
+    input: Partial<RegisterAgentInput> & { name: string }
+  ): Promise<Agent | null> {
+    const projectId = this.activeProjectId();
+    if (!projectId) {
+      return null;
+    }
+    this.errorMessage.set(null);
+    try {
+      const agent = await this.api.registerAgent(projectId, input);
+      const agents = await this.api.listAgents(projectId);
+      this.agents.set(agents);
+      return agent;
+    } catch (err) {
+      this.errorMessage.set(extractErrorMessage(err));
+      return null;
+    }
+  }
+}
+
+function extractErrorMessage(err: unknown): string {
+  if (typeof err === 'object' && err !== null) {
+    const httpErr = err as {
+      error?: { error?: { message?: string }; message?: string };
+      message?: string;
+    };
+    if (httpErr.error?.error?.message) {
+      return httpErr.error.error.message;
+    }
+    if (httpErr.error?.message) {
+      return httpErr.error.message;
+    }
+    if (httpErr.message) {
+      return httpErr.message;
+    }
+  }
+  return 'Unexpected API error';
+}

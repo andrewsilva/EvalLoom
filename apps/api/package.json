@@ -10,6 +10,7 @@
     "lint": "eslint src",
     "test": "vitest run --exclude '**/*.integration.spec.ts'",
     "dev": "tsx watch src/server.ts",
+    "dev:demo": "tsx src/dev-demo-server.ts",
     "start": "node dist/server.js"
   },
   "dependencies": {

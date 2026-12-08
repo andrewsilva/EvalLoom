@@ -4,7 +4,7 @@
 
 EvalLoom is a vendor-neutral engineering platform designed to trace, debug, evaluate, and benchmark AI agents across cloud and local LLM providers — built with Clean Architecture, strict TypeScript contracts, OpenTelemetry GenAI (`gen_ai.*`) alignment, and privacy-by-design defaults.
 
-> **Status:** Active development (Phase 2 — Observability / MVP v0.1). APIs and schemas are pre-`v1.0` and evolving incrementally. Track progress in [docs/EVOLUTION.md](docs/EVOLUTION.md).
+> **Status:** MVP v0.1 vertical observability flow complete (Phase 2 done; Phase 3 next). APIs and schemas are pre-`v1.0` and evolving incrementally. Track progress in [docs/EVOLUTION.md](docs/EVOLUTION.md).
 
 ---
 
@@ -96,11 +96,18 @@ pnpm test
 
 # 6. Start the Ingestion & Query API (OpenAPI UI at http://localhost:3100/docs)
 DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm --filter @evalloom/api dev
+# (Or run the seeded in-memory demo API without Docker: pnpm --filter @evalloom/api dev:demo)
 
-# 7. Run the instrumented example agent (set EVALLOOM_API_KEY after creating a project & API key)
+# 7. Start the Angular Operational Dashboard (http://localhost:4200)
+pnpm --filter @evalloom/web serve
+
+# 8. Run the instrumented example agent (set EVALLOOM_API_KEY after creating a project & API key)
 EVALLOOM_ENDPOINT=http://localhost:3100 EVALLOOM_API_KEY=evl_live_... pnpm --filter @evalloom/example-basic-agent start
 
-# 8. Run PostgreSQL integration tests
+# 9. Run Playwright E2E vertical smoke test
+pnpm e2e
+
+# 10. Run PostgreSQL integration tests
 DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm test:integration
 ```
 

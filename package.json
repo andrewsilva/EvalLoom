@@ -14,6 +14,7 @@
     "typecheck": "nx run-many -t typecheck",
     "test": "nx run-many -t test",
     "test:integration": "nx run-many -t test:integration --skip-nx-cache",
+    "e2e": "nx run web:e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

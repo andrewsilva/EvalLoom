@@ -6,9 +6,9 @@ This document tracks the incremental engineering progress of **EvalLoom** across
 
 ## Current Status
 
-- **Active Phase:** Phase 2 — Observability (MVP v0.1)
-- **Completed Milestones:** Milestone 0 (Governance & ADRs), Milestone 1 (Foundation), Milestone 2 (Ingestion & Query HTTP API), Milestone 3 (`@evalloom/sdk` & `examples/basic-agent`)
-- **Next Milestone:** Milestone 4 — Operational Dashboard (`apps/web` Angular 22 + Playwright E2E)
+- **Active Phase:** Phase 2 — Observability (MVP v0.1) — **Complete**
+- **Completed Milestones:** Milestone 0 (Governance & ADRs), Milestone 1 (Foundation), Milestone 2 (Ingestion & Query HTTP API), Milestone 3 (`@evalloom/sdk` & `examples/basic-agent`), Milestone 4 (`apps/web` Angular 22 Dashboard & Playwright E2E)
+- **Next Phase:** Phase 3 — Evaluation Engine (Datasets, deterministic & LLM-as-a-judge evaluators, baselines, Valkey + BullMQ `apps/worker`)
 
 ---
 
@@ -70,17 +70,36 @@ This document tracks the incremental engineering progress of **EvalLoom** across
 | `nx run-many -t lint`      | `contracts`, `core`, `persistence`, `sdk`, `api`, `example-basic-agent`                          | 6/6 passed (ESLint boundaries enforced) |
 | `nx run-many -t test`      | `contracts` (5), `core` (12), `persistence` (2), `sdk` (3), `api` (4), `example-basic-agent` (1) | 27/27 tests passed                      |
 
+### Milestone 4 — Operational Dashboard (`apps/web`) & Playwright E2E (Phase 2 / MVP v0.1 Complete) — Done
+
+- Built `@evalloom/web` with **Angular 22** (standalone components, zoneless change detection, Signals store) strictly consuming `@evalloom/contracts` (`scope:web -> scope:contracts`).
+- Implemented operational views:
+  - **Operational Overview (`/overview`):** KPI cards (executions, success rate, P50/P95/P99 latency, token consumption, USD cost, tool reliability), Performance by Model (with `LOCAL $0` badge for Ollama), Performance by Agent, and recent traces.
+  - **Execution Traces & Hierarchical Span Explorer (`/traces`, `/traces/:traceId`):** status/agent/search filters, recursive span tree with proportional waterfall bars (`agent`, `llm`, `tool`, `chain`, `custom`), retry badges, and Span Inspector showing redacted payloads, structured errors, and OTel `gen_ai.*` attributes.
+  - **Agent Registry (`/agents`):** registered agent list and inline agent registration form.
+  - **Projects & API Keys (`/settings`):** project creation with auto-slug and privacy `captureMode`, one-time API key reveal with copy button and pre-filled `@evalloom/sdk` snippet, and key revocation.
+- Added local seeded demo server (`apps/api/src/dev-demo-server.ts`, `pnpm --filter @evalloom/api dev:demo`) backed by real Fastify 5 + real `@evalloom/core` services for instant visual inspection and E2E testing without requiring PostgreSQL.
+- Added unit tests (`apps/web/src/app/core/formatters.spec.ts`) and Chromium **Playwright E2E** vertical flow test (`apps/web/e2e/dashboard.e2e.spec.ts`).
+
+#### Verification Snapshot (Milestone 4 — MVP v0.1 Complete)
+
+| Check                      | Scope                                                                                                       | Result                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `nx run-many -t build`     | `contracts`, `core`, `persistence`, `sdk`, `api`, `example-basic-agent`, `web` (93.1 kB initial transfer)   | 7/7 passed                              |
+| `nx run-many -t typecheck` | `contracts`, `core`, `persistence`, `sdk`, `api`, `example-basic-agent`, `web`                              | 7/7 passed                              |
+| `nx run-many -t lint`      | `contracts`, `core`, `persistence`, `sdk`, `api`, `example-basic-agent`, `web`                              | 7/7 passed (ESLint boundaries enforced) |
+| `nx run-many -t test`      | `contracts` (5), `core` (12), `persistence` (2), `sdk` (3), `api` (4), `example-basic-agent` (1), `web` (3) | 30/30 tests passed                      |
+| `nx run web:e2e`           | Playwright Chromium E2E against live Fastify 5 API + Angular 22 dev server                                  | 1/1 vertical suite passed (1.4s test)   |
+
 ---
 
-## Upcoming Milestones (MVP v0.1)
+## MVP v0.1 Milestones
 
-- [x] **Milestone 3 — TypeScript SDK & Executable Example**
-  - `@evalloom/sdk`: `AsyncLocalStorage` context propagation, edge redaction, async batch queue, retry with backoff, strict fail-open behavior (never crashes host agent).
-  - `examples/basic-agent`: runnable instrumented agent demonstrating multi-span execution, tool calls, error capture, and cloud/local model telemetry.
-  - Fast functional tests verifying wire payloads against `@evalloom/contracts` over real HTTP.
-- [ ] **Milestone 4 — Operational Dashboard (`apps/web`) & E2E**
-  - Angular 22 standalone + Signals dashboard: project/API key management, execution list, hierarchical trace waterfall/tree viewer, latency & token/cost metrics overview.
-  - Playwright E2E vertical smoke test.
+- [x] **Milestone 0 — Open-Source Governance & ADRs**
+- [x] **Milestone 1 — Foundation (`contracts`, `core`, `persistence`, CI)**
+- [x] **Milestone 2 — Ingestion & Query HTTP API (`apps/api`)**
+- [x] **Milestone 3 — TypeScript SDK & Executable Example (`@evalloom/sdk`, `examples/basic-agent`)**
+- [x] **Milestone 4 — Operational Dashboard (`apps/web`) & Playwright E2E**
 
 ## Post-MVP Roadmap
 
