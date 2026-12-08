@@ -10,3 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Project governance baseline (`LICENSE` Apache 2.0, `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, GitHub templates).
 - Initial architecture documentation and ADRs (`docs/adr/0001`–`0007`).
+- Nx 24 monorepo with pnpm workspaces, TypeScript 6.0 strict mode, ESLint module boundary enforcement, Vitest 5, and GitHub Actions CI.
+- Local PostgreSQL 18 infrastructure via Docker Compose and `.env.example`.
+- `@evalloom/contracts` package with Zod 4 schemas aligned to OpenTelemetry GenAI (`gen_ai.*`) semantic conventions.
+- `@evalloom/core` domain package with Clean Architecture ports, API key SHA-256 hashing, recursive secret/PII redaction, versioned model pricing, span tree reconstruction, and use cases.
+- `@evalloom/persistence` package with Drizzle ORM PostgreSQL schema, SQL migration runner, idempotent batch ingestion, SQL percentile metrics, and integration test suite.

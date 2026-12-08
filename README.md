@@ -65,6 +65,41 @@ See [docs/architecture/overview.md](docs/architecture/overview.md) and [docs/adr
 
 ---
 
+## Local Development Quickstart
+
+### Prerequisites
+
+- **Node.js** `>=22.22.3` (v22 LTS / v24 LTS / v26 LTS)
+- **pnpm** `10.x`
+- **Docker** (with Docker Compose v2)
+
+### Setup & Verification
+
+```bash
+# 1. Copy local environment defaults
+cp .env.example .env
+
+# 2. Start PostgreSQL locally
+docker compose up -d
+
+# 3. Install workspace dependencies
+pnpm install
+
+# 4. Run SQL migrations
+pnpm --filter @evalloom/persistence db:migrate
+
+# 5. Build, lint, typecheck, and run unit tests
+pnpm build
+pnpm lint
+pnpm typecheck
+pnpm test
+
+# 6. Run PostgreSQL integration tests
+DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm test:integration
+```
+
+---
+
 ## Roadmap
 
 - **Phase 0 — Discovery & Architecture:** Competitive analysis, ADRs 001–007, minimal domain model, MVP scope.
