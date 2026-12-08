@@ -97,7 +97,10 @@ pnpm test
 # 6. Start the Ingestion & Query API (OpenAPI UI at http://localhost:3100/docs)
 DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm --filter @evalloom/api dev
 
-# 7. Run PostgreSQL integration tests
+# 7. Run the instrumented example agent (set EVALLOOM_API_KEY after creating a project & API key)
+EVALLOOM_ENDPOINT=http://localhost:3100 EVALLOOM_API_KEY=evl_live_... pnpm --filter @evalloom/example-basic-agent start
+
+# 8. Run PostgreSQL integration tests
 DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm test:integration
 ```
 

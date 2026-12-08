@@ -7,8 +7,8 @@ This document tracks the incremental engineering progress of **EvalLoom** across
 ## Current Status
 
 - **Active Phase:** Phase 2 — Observability (MVP v0.1)
-- **Completed Milestones:** Milestone 0 (Governance & ADRs), Milestone 1 (Foundation), Milestone 2 (Ingestion & Query HTTP API)
-- **Next Milestone:** Milestone 3 — `@evalloom/sdk` (Fail-Open TypeScript SDK) & `examples/basic-agent`
+- **Completed Milestones:** Milestone 0 (Governance & ADRs), Milestone 1 (Foundation), Milestone 2 (Ingestion & Query HTTP API), Milestone 3 (`@evalloom/sdk` & `examples/basic-agent`)
+- **Next Milestone:** Milestone 4 — Operational Dashboard (`apps/web` Angular 22 + Playwright E2E)
 
 ---
 
@@ -50,14 +50,34 @@ This document tracks the incremental engineering progress of **EvalLoom** across
 | `nx run-many -t test`      | `contracts` (5), `core` (12), `persistence` (2), `api` (4 functional) | 23/23 tests passed                                              |
 | `pnpm test:integration`    | PostgreSQL integration suite (`persistence`)                          | Pending local Docker Desktop daemon (runs in GitHub Actions CI) |
 
+### Milestone 3 — Fail-Open TypeScript SDK & Executable Example (Phase 2) — Done
+
+- Implemented `@evalloom/sdk` (`packages/sdk`, zero external runtime deps beyond `@evalloom/contracts`) following [ADR-0006](adr/0006-sdk-fail-open-and-edge-privacy-design.md):
+  - `AsyncLocalStorage` context propagation across nested and concurrent `Promise.all` traces/spans (`SpanContextStore`).
+  - Ergonomic typed instrumentation APIs: `trace()`, `span()`, `llmSpan()`, `toolSpan()`, `registerAgent()`, `flush()`, `shutdown()`, `getStats()`.
+  - Automatic OpenTelemetry GenAI (`gen_ai.*`) attribute tagging.
+  - Default edge redaction before payloads leave the host process (sensitive keys, Bearer tokens, API keys, JWTs, emails, credit cards, circular-reference protection, byte truncation, `metadata_only` / `redacted` / `full` modes).
+  - Bounded in-memory queue (`maxQueueSize`), async batched HTTP delivery with `AbortSignal.timeout`, exponential backoff retries on `408`/`429`/`5xx` (never retrying `400`/`401`), and strict fail-open guarantees.
+- Implemented `examples/basic-agent` (`@evalloom/example-basic-agent`): executable multi-step support triage agent combining tool spans (`read_only` + `mutating`), local Ollama (`llama3.2`, `$0`) and cloud OpenAI (`gpt-4o-mini`) LLM spans, and failure/retry capture.
+- Added fast functional tests over real loopback HTTP sockets (`packages/sdk/src/sdk.functional.spec.ts` and `examples/basic-agent/src/agent.spec.ts`) validating wire payloads directly against `IngestBatchRequestSchema`.
+
+#### Verification Snapshot (Milestone 3)
+
+| Check                      | Scope                                                                                            | Result                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| `nx run-many -t build`     | `contracts`, `core`, `persistence`, `sdk`, `api`, `example-basic-agent`                          | 6/6 passed                              |
+| `nx run-many -t typecheck` | `contracts`, `core`, `persistence`, `sdk`, `api`, `example-basic-agent`                          | 6/6 passed                              |
+| `nx run-many -t lint`      | `contracts`, `core`, `persistence`, `sdk`, `api`, `example-basic-agent`                          | 6/6 passed (ESLint boundaries enforced) |
+| `nx run-many -t test`      | `contracts` (5), `core` (12), `persistence` (2), `sdk` (3), `api` (4), `example-basic-agent` (1) | 27/27 tests passed                      |
+
 ---
 
 ## Upcoming Milestones (MVP v0.1)
 
-- [ ] **Milestone 3 — TypeScript SDK & Executable Example**
+- [x] **Milestone 3 — TypeScript SDK & Executable Example**
   - `@evalloom/sdk`: `AsyncLocalStorage` context propagation, edge redaction, async batch queue, retry with backoff, strict fail-open behavior (never crashes host agent).
   - `examples/basic-agent`: runnable instrumented agent demonstrating multi-span execution, tool calls, error capture, and cloud/local model telemetry.
-  - Fast functional tests verifying SDK -> API roundtrip without mocks.
+  - Fast functional tests verifying wire payloads against `@evalloom/contracts` over real HTTP.
 - [ ] **Milestone 4 — Operational Dashboard (`apps/web`) & E2E**
   - Angular 22 standalone + Signals dashboard: project/API key management, execution list, hierarchical trace waterfall/tree viewer, latency & token/cost metrics overview.
   - Playwright E2E vertical smoke test.

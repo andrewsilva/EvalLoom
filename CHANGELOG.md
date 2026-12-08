@@ -16,4 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@evalloom/core` domain package with Clean Architecture ports, API key SHA-256 hashing, recursive secret/PII redaction, versioned model pricing, span tree reconstruction, and use cases.
 - `@evalloom/persistence` package with Drizzle ORM PostgreSQL schema, SQL migration runner, idempotent batch ingestion, SQL percentile metrics, and integration test suite.
 - `@evalloom/api` Fastify 5 HTTP service with Zod 4 validation, OpenAPI 3.1 docs (`/docs`), API key authentication, rate limiting, project/agent/telemetry/metrics endpoints, and functional HTTP test suite.
+- `@evalloom/sdk` fail-open TypeScript instrumentation SDK with `AsyncLocalStorage` context propagation, edge secret/PII redaction, bounded batching with exponential backoff retries, OTel GenAI (`gen_ai.*`) helpers, and functional HTTP test suite.
+- `examples/basic-agent` executable multi-step instrumented agent demonstrating hybrid cloud/local LLM spans, tool spans, and error capture.
 - Engineering evolution tracker in `docs/EVOLUTION.md`.
