@@ -4,7 +4,7 @@
 
 EvalLoom is a vendor-neutral engineering platform designed to trace, debug, evaluate, and benchmark AI agents across cloud and local LLM providers — built with Clean Architecture, strict TypeScript contracts, OpenTelemetry GenAI (`gen_ai.*`) alignment, and privacy-by-design defaults.
 
-> **Status:** Active development (Phase 1 — Foundation). APIs and schemas are pre-`v1.0` and evolving incrementally.
+> **Status:** Active development (Phase 2 — Observability / MVP v0.1). APIs and schemas are pre-`v1.0` and evolving incrementally. Track progress in [docs/EVOLUTION.md](docs/EVOLUTION.md).
 
 ---
 
@@ -94,7 +94,10 @@ pnpm lint
 pnpm typecheck
 pnpm test
 
-# 6. Run PostgreSQL integration tests
+# 6. Start the Ingestion & Query API (OpenAPI UI at http://localhost:3100/docs)
+DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm --filter @evalloom/api dev
+
+# 7. Run PostgreSQL integration tests
 DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm test:integration
 ```
 

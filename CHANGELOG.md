@@ -15,3 +15,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@evalloom/contracts` package with Zod 4 schemas aligned to OpenTelemetry GenAI (`gen_ai.*`) semantic conventions.
 - `@evalloom/core` domain package with Clean Architecture ports, API key SHA-256 hashing, recursive secret/PII redaction, versioned model pricing, span tree reconstruction, and use cases.
 - `@evalloom/persistence` package with Drizzle ORM PostgreSQL schema, SQL migration runner, idempotent batch ingestion, SQL percentile metrics, and integration test suite.
+- `@evalloom/api` Fastify 5 HTTP service with Zod 4 validation, OpenAPI 3.1 docs (`/docs`), API key authentication, rate limiting, project/agent/telemetry/metrics endpoints, and functional HTTP test suite.
+- Engineering evolution tracker in `docs/EVOLUTION.md`.

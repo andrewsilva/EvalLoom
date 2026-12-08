@@ -1,0 +1,76 @@
+import {
+  AgentSchema,
+  ApiKeySummarySchema,
+  ProjectSchema,
+  SpanRecordSchema,
+  TraceDetailSchema,
+  type SpanTreeNode,
+} from '@evalloom/contracts';
+import { z } from 'zod';
+
+export const ProjectIdParamsSchema = z.object({
+  projectId: z.string().uuid(),
+});
+
+export const ApiKeyIdParamsSchema = z.object({
+  projectId: z.string().uuid(),
+  keyId: z.string().uuid(),
+});
+
+export const TraceIdParamsSchema = z.object({
+  traceId: z.string().uuid(),
+});
+
+export const ProjectTraceParamsSchema = z.object({
+  projectId: z.string().uuid(),
+  traceId: z.string().uuid(),
+});
+
+export const ErrorDetailSchema = z.object({
+  path: z.string(),
+  message: z.string(),
+});
+
+export const ErrorResponseSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    details: z.array(ErrorDetailSchema).optional(),
+  }),
+});
+
+export const HealthResponseSchema = z.object({
+  status: z.literal('ok'),
+  service: z.literal('evalloom-api'),
+  version: z.string(),
+  timestamp: z.string().datetime({ offset: true }),
+});
+
+export const ReadinessResponseSchema = z.object({
+  status: z.enum(['ready', 'unavailable']),
+  database: z.enum(['up', 'down']),
+  timestamp: z.string().datetime({ offset: true }),
+});
+
+export const ProjectListResponseSchema = z.object({
+  items: z.array(ProjectSchema),
+});
+
+export const ApiKeyListResponseSchema = z.object({
+  items: z.array(ApiKeySummarySchema),
+});
+
+export const AgentListResponseSchema = z.object({
+  items: z.array(AgentSchema),
+});
+
+export const SpanTreeNodeSchema: z.ZodType<SpanTreeNode> = z.lazy(() =>
+  SpanRecordSchema.extend({
+    children: z.array(SpanTreeNodeSchema),
+  })
+);
+
+export const TraceDetailWithTreeSchema = TraceDetailSchema.extend({
+  spanTree: z.array(SpanTreeNodeSchema),
+});
+export type TraceDetailWithTree = z.infer<typeof TraceDetailWithTreeSchema>;
