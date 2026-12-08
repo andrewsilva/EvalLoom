@@ -1,0 +1,25 @@
+{
+  "name": "@evalloom/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/worker.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --exclude '**/*.integration.spec.ts'",
+    "test:integration": "vitest run src/worker.integration.spec.ts",
+    "dev": "tsx watch src/worker.ts",
+    "start": "node dist/worker.js"
+  },
+  "dependencies": {
+    "@evalloom/contracts": "workspace:*",
+    "@evalloom/core": "workspace:*",
+    "@evalloom/persistence": "workspace:*",
+    "@evalloom/providers": "workspace:*",
+    "bullmq": "^6.7.13",
+    "ioredis": "^6.1.1",
+    "zod": "^4.6.7"
+  }
+}

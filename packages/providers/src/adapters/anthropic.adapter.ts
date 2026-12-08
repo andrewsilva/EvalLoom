@@ -28,7 +28,7 @@ export class AnthropicAdapter implements LlmProviderAdapter {
   readonly label = 'Anthropic';
   readonly isLocal = false;
   readonly defaultBaseUrl: string;
-  readonly suggestedModels = ['claude-sonnet-4-5', 'claude-3-5-haiku'] as const;
+  readonly suggestedModels = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'] as const;
 
   private readonly apiKey?: string;
   private readonly defaultTimeoutMs: number;
@@ -64,29 +64,52 @@ export class AnthropicAdapter implements LlmProviderAdapter {
         content: m.content,
       }));
 
-    const payload: Record<string, unknown> = {
+    const isClaude5Series = /^claude-[a-z-]+-5\b/i.test(request.model);
+
+    const buildPayload = (includeTemperature: boolean): Record<string, unknown> => ({
       model: request.model,
       max_tokens: request.maxTokens ?? 512,
       messages,
       ...(systemParts.length > 0 ? { system: systemParts.join('\n\n') } : {}),
-      ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
-    };
-
-    const response = await this.fetchImpl(`${baseUrl}/v1/messages`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': this.apiKey,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(request.timeoutMs ?? this.defaultTimeoutMs),
+      ...(includeTemperature && request.temperature !== undefined
+        ? { temperature: request.temperature }
+        : {}),
     });
 
+    const headers = {
+      'content-type': 'application/json',
+      'x-api-key': this.apiKey,
+      'anthropic-version': '2023-06-01',
+    };
+
+    const send = (includeTemperature: boolean) =>
+      this.fetchImpl(`${baseUrl}/v1/messages`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(buildPayload(includeTemperature)),
+        signal: AbortSignal.timeout(request.timeoutMs ?? this.defaultTimeoutMs),
+      });
+
+    let response = await send(!isClaude5Series);
+
+    if (!response.ok && !isClaude5Series && response.status === 400) {
+      const errorBody = await response.text().catch(() => '');
+      if (errorBody.toLowerCase().includes('temperature')) {
+        response = await send(false);
+      } else {
+        throw new ProviderExecutionError(
+          this.kind,
+          `Anthropic API returned HTTP ${response.status}${errorBody ? `: ${errorBody.slice(0, 240)}` : ''}`,
+          response.status
+        );
+      }
+    }
+
     if (!response.ok) {
+      const errorBody = (await response.text().catch(() => '')).slice(0, 240);
       throw new ProviderExecutionError(
         this.kind,
-        `Anthropic API returned HTTP ${response.status}`,
+        `Anthropic API returned HTTP ${response.status}${errorBody ? `: ${errorBody}` : ''}`,
         response.status
       );
     }

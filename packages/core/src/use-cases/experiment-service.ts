@@ -68,7 +68,11 @@ function computeHighlights(
     };
   }
 
-  const byQuality = [...variants].sort((a, b) => {
+  // Prefer healthy variants (no execution errors) when awarding speed/cost highlights
+  const healthy = variants.filter((v) => v.errorCount === 0);
+  const pool = healthy.length > 0 ? healthy : variants;
+
+  const byQuality = [...pool].sort((a, b) => {
     if (b.passRate !== a.passRate) {
       return b.passRate - a.passRate;
     }
@@ -78,8 +82,8 @@ function computeHighlights(
     return a.totalEstimatedCostUsd - b.totalEstimatedCostUsd;
   });
 
-  const bySpeed = [...variants].sort((a, b) => a.avgDurationMs - b.avgDurationMs);
-  const byCost = [...variants].sort((a, b) => {
+  const bySpeed = [...pool].sort((a, b) => a.avgDurationMs - b.avgDurationMs);
+  const byCost = [...pool].sort((a, b) => {
     if (a.totalEstimatedCostUsd !== b.totalEstimatedCostUsd) {
       return a.totalEstimatedCostUsd - b.totalEstimatedCostUsd;
     }
@@ -119,6 +123,7 @@ export class ExperimentService {
       let totalInputTokens = 0;
       let totalOutputTokens = 0;
       let errorCount = 0;
+      let lastErrorMessage: string | null = null;
 
       for (const item of items) {
         const userPrompt = renderPrompt(variant.promptTemplate, item.input, item.context);
@@ -158,8 +163,9 @@ export class ExperimentService {
             durationMs: response.latencyMs,
             estimatedCostUsd: cost.estimatedCostUsd,
           });
-        } catch {
+        } catch (err) {
           errorCount += 1;
+          lastErrorMessage = err instanceof Error ? err.message : String(err);
           observations.push({
             datasetItemId: item.id,
             actualOutput: undefined,
@@ -181,6 +187,7 @@ export class ExperimentService {
         metadata: {
           experimentName: input.name,
           variantName: variant.name,
+          ...(lastErrorMessage ? { lastError: lastErrorMessage } : {}),
         },
       });
 

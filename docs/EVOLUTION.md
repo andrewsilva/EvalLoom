@@ -6,9 +6,9 @@ This document tracks the incremental engineering progress of **EvalLoom** across
 
 ## Current Status
 
-- **Active Phase:** Phase 5 — Production Readiness (Milestone 7 Complete — Full v0.1–v0.5 Vertical Platform Delivered)
-- **Completed Milestones:** Milestone 0 (Governance & ADRs), Milestone 1 (Foundation), Milestone 2 (Ingestion & Query HTTP API), Milestone 3 (`@evalloom/sdk` & `examples/basic-agent`), Milestone 4 (`apps/web` Angular 22 Dashboard & Playwright E2E), Milestone 5 (`@evalloom/evaluations`, Datasets, Baselines & Regression Gates), Milestone 6 (`@evalloom/providers` & Cloud-vs-Local Experiment Runner), Milestone 7 (Deterministic Tool Replay, LLM-as-a-Judge, CI Regression Gate CLI & SDK Benchmark)
-- **Next Optional Scale-Out Track:** Valkey + BullMQ async evaluation worker (`apps/worker`), OLAP telemetry adapter (ClickHouse/TimescaleDB), npm registry release of `@evalloom/sdk`
+- **Active Phase:** Phase 5 — Production Readiness & Live Verification (Milestones 0–8 + Live Multi-Provider Study Complete)
+- **Completed Milestones:** Milestone 0 (Governance & ADRs), Milestone 1 (Foundation), Milestone 2 (Ingestion & Query HTTP API), Milestone 3 (`@evalloom/sdk` & `examples/basic-agent`), Milestone 4 (`apps/web` Angular 22 Dashboard & Playwright E2E), Milestone 5 (`@evalloom/evaluations`, Datasets, Baselines & Regression Gates), Milestone 6 (`@evalloom/providers` & Cloud-vs-Local Experiment Runner), Milestone 7 (Deterministic Tool Replay, LLM-as-a-Judge, CI Regression Gate CLI & SDK Benchmark), Milestone 8 (Valkey 8 + BullMQ 6 Async Worker & Live Multi-Provider Benchmark Proof)
+- **Next Optional Scale-Out Track:** OLAP telemetry adapter (ClickHouse/TimescaleDB), npm registry release of `@evalloom/sdk`
 
 ---
 
@@ -176,9 +176,12 @@ This document tracks the incremental engineering progress of **EvalLoom** across
 - [x] **Milestone 6 — Provider Abstraction & Cloud-vs-Local Experiment Runner (`@evalloom/providers`, migration `0002`, API & UI)**
 - [x] **Milestone 7 — Deterministic Safe Replay, LLM-as-a-Judge, CI Regression Gate CLI & SDK Benchmark**
 - [x] **Release `v0.1.0` — Portfolio Polish, Real Dashboard Screenshots (`docs/assets`), Full PG Integration Tests & Playwright E2E in CI**
+- [x] **Milestone 8 — Async Scale-Out Worker (`apps/worker` Valkey 8 + BullMQ 6, `/async` & `/jobs/:jobId` APIs, [ADR-0011](adr/0011-valkey-bullmq-async-worker-architecture.md))** — 10/10 workspace projects green, 43/43 unit/functional tests passing
+- [x] **Live Infrastructure Verification (Docker PostgreSQL 18 + Valkey 8)** — Fixed PostgreSQL 18 Docker volume mount (`/var/lib/postgresql`), verified transactional SQL migrations `0000`–`0002`, passed `persistence:test:integration` (2/2 in 162ms) and live `worker:test:integration` BullMQ -> Valkey 8 -> PostgreSQL 18 roundtrip (1/1 in 205ms), and enabled Valkey 8 in GitHub Actions CI.
+- [x] **Live Multi-Provider Thesis Proof & Visual Assets (`examples/multi-provider-agent`, [benchmarks/multi-provider-study.md](../benchmarks/multi-provider-study.md))** — Executed real live APIs (**Claude Sonnet 5.5 vs DeepSeek Chat vs Gemini 3.5 Flash Lite**) over 8 enterprise triage cases + `llm_judge` + `evalloom-gate` + Safe Replay (`-94.0%` benchmark cost on DeepSeek at `100%` pass rate; `evalloom-gate` blocked Gemini regression; Safe Replay blocked `1` mutating PagerDuty call at `-78.4%` cost); updated `docs/assets/` with live PostgreSQL 18 screenshots and Playwright-recorded animated walkthrough GIF (`docs/assets/evalloom-demo.gif`).
 
 ## Optional Scale-Out Track (Post-v0.1)
 
-- [ ] Valkey + BullMQ async evaluation/experiment worker (`apps/worker`)
+- [x] Valkey + BullMQ async evaluation/experiment worker (`apps/worker`)
 - [ ] OLAP telemetry storage adapter (ClickHouse / TimescaleDB) via existing `TelemetryRepository` port
 - [ ] Public npm registry release of `@evalloom/sdk` & `@evalloom/contracts`

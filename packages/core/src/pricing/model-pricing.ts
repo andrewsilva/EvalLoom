@@ -23,6 +23,11 @@ export interface CostEstimateResult {
 
 const LOCAL_PROVIDERS = new Set(['ollama', 'local', 'vllm', 'lmstudio', 'llama.cpp']);
 
+const PROVIDER_ALIASES: Record<string, string> = {
+  gemini: 'google',
+  'google-genai': 'google',
+};
+
 const DEFAULT_PRICING_CATALOG: ReadonlyArray<ModelPricingEntry> = [
   // OpenAI
   {
@@ -56,7 +61,35 @@ const DEFAULT_PRICING_CATALOG: ReadonlyArray<ModelPricingEntry> = [
   // Anthropic
   {
     provider: 'anthropic',
+    modelPrefix: 'claude-haiku-5-5',
+    inputPer1MTokensUsd: 0.1,
+    outputPer1MTokensUsd: 0.5,
+    cachedInputPer1MTokensUsd: 0.01,
+  },
+  {
+    provider: 'anthropic',
+    modelPrefix: 'claude-sonnet-5-5',
+    inputPer1MTokensUsd: 2.0,
+    outputPer1MTokensUsd: 10.0,
+    cachedInputPer1MTokensUsd: 0.2,
+  },
+  {
+    provider: 'anthropic',
+    modelPrefix: 'claude-opus-5-5',
+    inputPer1MTokensUsd: 4.0,
+    outputPer1MTokensUsd: 20.0,
+    cachedInputPer1MTokensUsd: 0.4,
+  },
+  {
+    provider: 'anthropic',
     modelPrefix: 'claude-3-5-haiku',
+    inputPer1MTokensUsd: 0.8,
+    outputPer1MTokensUsd: 4.0,
+    cachedInputPer1MTokensUsd: 0.08,
+  },
+  {
+    provider: 'anthropic',
+    modelPrefix: 'claude-haiku-4',
     inputPer1MTokensUsd: 0.8,
     outputPer1MTokensUsd: 4.0,
     cachedInputPer1MTokensUsd: 0.08,
@@ -78,10 +111,31 @@ const DEFAULT_PRICING_CATALOG: ReadonlyArray<ModelPricingEntry> = [
   // Google Gemini
   {
     provider: 'google',
+    modelPrefix: 'gemini-3.8-flash',
+    inputPer1MTokensUsd: 0.2,
+    outputPer1MTokensUsd: 0.8,
+    cachedInputPer1MTokensUsd: 0.05,
+  },
+  {
+    provider: 'google',
+    modelPrefix: 'gemini-3.5-flash-lite',
+    inputPer1MTokensUsd: 0.075,
+    outputPer1MTokensUsd: 0.3,
+    cachedInputPer1MTokensUsd: 0.02,
+  },
+  {
+    provider: 'google',
     modelPrefix: 'gemini-2.5-flash',
     inputPer1MTokensUsd: 0.15,
     outputPer1MTokensUsd: 0.6,
     cachedInputPer1MTokensUsd: 0.0375,
+  },
+  {
+    provider: 'google',
+    modelPrefix: 'gemini-2.0-flash',
+    inputPer1MTokensUsd: 0.1,
+    outputPer1MTokensUsd: 0.4,
+    cachedInputPer1MTokensUsd: 0.025,
   },
   {
     provider: 'google',
@@ -115,7 +169,8 @@ export function estimateSpanCost(
   input: CostEstimateInput,
   catalog: ReadonlyArray<ModelPricingEntry> = DEFAULT_PRICING_CATALOG
 ): CostEstimateResult {
-  const provider = input.provider?.trim().toLowerCase() ?? '';
+  const rawProvider = input.provider?.trim().toLowerCase() ?? '';
+  const provider = PROVIDER_ALIASES[rawProvider] ?? rawProvider;
   const model = input.model?.trim().toLowerCase() ?? '';
 
   if (!provider && !model) {

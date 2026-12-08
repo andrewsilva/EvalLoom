@@ -18,6 +18,7 @@ import {
   type DatabaseHandle,
 } from '@evalloom/persistence';
 import { createDefaultProviderRegistry } from '@evalloom/providers';
+import { BullMqJobQueue, type AsyncJobQueue } from './queue/job-queue.js';
 
 export interface AppDependencies {
   projectService: ProjectService;
@@ -26,13 +27,14 @@ export interface AppDependencies {
   evaluationService?: EvaluationService;
   experimentService?: ExperimentService;
   replayService?: ReplayService;
+  jobQueue?: AsyncJobQueue;
   healthCheck: () => Promise<boolean>;
   close?: () => Promise<void>;
 }
 
 export async function createPostgresDependencies(
   databaseUrl: string,
-  options?: { runMigrationsOnStart?: boolean }
+  options?: { runMigrationsOnStart?: boolean; redisUrl?: string }
 ): Promise<AppDependencies> {
   const handle: DatabaseHandle = createDatabase(databaseUrl);
 
@@ -56,6 +58,7 @@ export async function createPostgresDependencies(
     llm,
   });
   const replayService = new ReplayService({ projects, telemetry, llm });
+  const jobQueue = options?.redisUrl ? new BullMqJobQueue(options.redisUrl) : undefined;
 
   return {
     projectService: new ProjectService({ projects, apiKeys }),
@@ -64,6 +67,7 @@ export async function createPostgresDependencies(
     evaluationService,
     experimentService,
     replayService,
+    jobQueue,
     async healthCheck() {
       try {
         await handle.pool.query('SELECT 1');
@@ -73,6 +77,9 @@ export async function createPostgresDependencies(
       }
     },
     async close() {
+      if (jobQueue) {
+        await jobQueue.close();
+      }
       await handle.close();
     },
   };

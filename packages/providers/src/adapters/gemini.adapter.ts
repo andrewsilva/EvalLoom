@@ -31,7 +31,7 @@ export class GeminiAdapter implements LlmProviderAdapter {
   readonly label = 'Google Gemini';
   readonly isLocal = false;
   readonly defaultBaseUrl: string;
-  readonly suggestedModels = ['gemini-2.5-flash', 'gemini-2.5-pro'] as const;
+  readonly suggestedModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'] as const;
 
   private readonly apiKey?: string;
   private readonly defaultTimeoutMs: number;
@@ -85,20 +85,28 @@ export class GeminiAdapter implements LlmProviderAdapter {
     };
 
     const url = `${baseUrl}/v1beta/models/${encodeURIComponent(request.model)}:generateContent`;
-    const response = await this.fetchImpl(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-goog-api-key': this.apiKey,
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(request.timeoutMs ?? this.defaultTimeoutMs),
-    });
+    const send = () =>
+      this.fetchImpl(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-goog-api-key': this.apiKey!,
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(request.timeoutMs ?? this.defaultTimeoutMs),
+      });
+
+    let response = await send();
+    if (!response.ok && (response.status === 503 || response.status === 429)) {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      response = await send();
+    }
 
     if (!response.ok) {
+      const errorBody = (await response.text().catch(() => '')).slice(0, 240);
       throw new ProviderExecutionError(
         this.kind,
-        `Gemini API returned HTTP ${response.status}`,
+        `Gemini API returned HTTP ${response.status}${errorBody ? `: ${errorBody}` : ''}`,
         response.status
       );
     }

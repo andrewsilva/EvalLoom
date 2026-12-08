@@ -15,23 +15,33 @@ EvalLoom is a vendor-neutral AI engineering platform built to trace, debug, eval
 
 ## Visual Walkthrough
 
-### Operational Overview & Hybrid Cloud/Local Metrics
+### Live Multi-Provider End-to-End Demo
+
+Recorded directly from EvalLoom running on **PostgreSQL 18 + Valkey 8** with real live API executions (**Claude Sonnet 5.5**, **DeepSeek Chat**, and **Gemini 3.5 Flash Lite**) — showing Operational Overview, Edge Redaction (`[REDACTED]`), Safe Replay blocking mutating tool side effects, Regression Gates (`PASS` vs `FAIL`), and the Experiment Comparison Matrix:
+
+![EvalLoom Live Walkthrough](docs/assets/evalloom-demo.gif)
+
+### Operational Overview & Live Telemetry
+
 Real-time execution count, success rate, `P50 / P95 / P99` latency, token consumption, versioned USD cost (with `$0` tracking for local Ollama models), and tool call reliability:
 
 ![EvalLoom Operational Overview](docs/assets/overview.png)
 
 ### Hierarchical Trace Explorer, Edge Redaction & Safe Replay
-Inspect nested `agent` / `llm` / `tool` span waterfalls, audit `[REDACTED]` PII & secret payloads, and deterministically replay captured traces on another provider/model while blocking `mutating` / `external` tool side effects using recorded fixtures:
+
+Inspect nested `agent` / `llm` / `tool` span waterfalls, audit `[REDACTED]` PII & secret payloads, and deterministically replay a captured `claude-sonnet-5-5` trace on `deepseek-chat` while blocking `pagerduty.trigger_escalation` (`mutating`) using recorded fixtures:
 
 ![EvalLoom Trace Explorer and Safe Replay](docs/assets/trace-explorer-replay.png)
 
 ### Automated Evaluations & Regression Gates
-Promote captured production traces or JSONL files into versioned datasets, run deterministic + pluggable `llm_judge` evaluators, and catch quality, latency, or cost regressions against baselines:
+
+Promote captured production traces or JSONL files into versioned datasets, run deterministic + pluggable `llm_judge` evaluators, and automatically block regressions against baselines (e.g. `claude-sonnet-5-5` baseline vs `gemini-3.5-flash-lite`):
 
 ![EvalLoom Evaluations and Regression Gates](docs/assets/evaluations-regression.png)
 
-### Cloud vs Local Experiment Workbench
-Benchmark prompts and models side by side across commercial cloud APIs and local Ollama models, automatically highlighting Best Quality, Fastest, and Lowest Cost (`LOCAL $0`):
+### Multi-Provider Cloud vs Local Experiment Workbench
+
+Benchmark prompts and models side by side across Anthropic, DeepSeek, Google Gemini, OpenAI, and local Ollama (`LOCAL $0`), automatically highlighting Best Quality, Fastest, and Lowest Cost:
 
 ![EvalLoom Cloud vs Local Experiments](docs/assets/experiments-matrix.png)
 
@@ -54,6 +64,7 @@ EvalLoom is organized as a **Modular Monolith** inside an Nx 24 + pnpm monorepo 
 ```text
 ├── apps/
 │   ├── api/                 # Fastify 5 HTTP API, Zod 4 validation, OpenAPI 3.1 (/docs)
+│   ├── worker/              # Optional BullMQ + Valkey async worker for large evals & experiments
 │   └── web/                 # Angular 22 (zoneless + Signals) operational dashboard + Playwright E2E
 ├── packages/
 │   ├── contracts/           # Zod 4 schemas, shared types, gen_ai.* semantics
@@ -63,12 +74,14 @@ EvalLoom is organized as a **Modular Monolith** inside an Nx 24 + pnpm monorepo 
 │   ├── persistence/         # Drizzle ORM + PostgreSQL 18 migrations (0000–0002) & repositories
 │   └── sdk/                 # Fail-open TypeScript SDK (@evalloom/sdk) + CI gate CLI (evalloom-gate)
 ├── examples/
-│   └── basic-agent/         # Executable hybrid cloud/local instrumented agent example
+│   ├── basic-agent/         # Executable hybrid cloud/local instrumented agent example
+│   └── multi-provider-agent/ # Live multi-provider benchmark, LLM-as-a-judge, CI gate & Safe Replay suite
 ├── benchmarks/
-│   └── sdk-overhead.mts     # Reproducible @evalloom/sdk micro-benchmark
+│   ├── sdk-overhead.mts     # Reproducible @evalloom/sdk micro-benchmark
+│   └── multi-provider-study.md # Live Claude Sonnet 5.5 vs DeepSeek Chat vs Gemini 3.5 Flash Lite report
 └── docs/
     ├── architecture/        # Architecture diagrams & domain model
-    ├── adr/                 # Architecture Decision Records (ADR-0001 through ADR-0010)
+    ├── adr/                 # Architecture Decision Records (ADR-0001 through ADR-0011)
     └── EVOLUTION.md         # Milestone-by-milestone engineering & verification log
 ```
 
@@ -105,7 +118,7 @@ EVALLOOM_API_KEY=<key printed in Terminal 1> \
 pnpm --filter @evalloom/example-basic-agent start
 ```
 
-### Option B — Full Local Stack with PostgreSQL 18
+### Option B — Full Local Stack with PostgreSQL 18 & Valkey (Async Worker)
 
 ```bash
 cp .env.example .env
@@ -113,6 +126,7 @@ docker compose up -d
 pnpm install
 pnpm --filter @evalloom/persistence db:migrate
 pnpm --filter @evalloom/api dev
+pnpm --filter @evalloom/worker dev   # Optional: processes /async experiment & eval jobs
 pnpm --filter @evalloom/web serve
 ```
 
@@ -149,16 +163,32 @@ pnpm bench:sdk         # Reproducible SDK overhead benchmark
 DATABASE_URL=postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom pnpm test:integration
 ```
 
+### Live Multi-Provider Benchmark Study (`Live Benchmark 175948`)
+
+Executed live against real commercial APIs over 8 enterprise incident-triage cases (`40` evaluator checks per provider: `exact_match` x2, `json_schema`, `latency_threshold`, and `llm_judge` powered by `claude-sonnet-5-5`) persisted in PostgreSQL 18. Full methodology, Safe Replay numbers (`-78.4%` cost with `1` mutating PagerDuty side effect blocked), and limitations are documented in [benchmarks/multi-provider-study.md](benchmarks/multi-provider-study.md).
+
+| Variant                        | Provider      |  Pass Rate | Avg Score |  Avg Latency | Tokens (In / Out) | Total Cost (USD) | Errors | CI Gate (`evalloom-gate`)                      |
+| ------------------------------ | ------------- | ---------: | --------: | -----------: | ----------------: | ---------------: | -----: | ---------------------------------------------- |
+| `anthropic-claude-sonnet-5-5`  | Anthropic     | **100.0%** |     99.2% |     1,163 ms |       3,267 / 527 |      `$0.011804` |      0 | Baseline                                       |
+| `deepseek-deepseek-chat`       | DeepSeek      | **100.0%** | **99.3%** | **1,098 ms** |       2,225 / 285 |  **`$0.000709`** |      0 | **PASS** (`-94.0%` cost, `-5.5%` latency)      |
+| `gemini-gemini-3.5-flash-lite` | Google Gemini |      75.0% |     79.0% |    11,744 ms |       1,794 / 245 |      `$0.000209` |      1 | **FAIL** (`pass_rate`, `avg_score`, `latency`) |
+
+Reproduce with your own keys in `.env`:
+
+```bash
+pnpm --filter @evalloom/example-multi-provider-agent start
+```
+
 ### Measured `@evalloom/sdk` Overhead (`pnpm bench:sdk`)
 
-| Metric | Measured Result |
-|---|---|
-| Environment | Node `v22.23.1` · `win32 x64` · AMD Ryzen 5 7600 6-Core |
-| Workload | `2,000` `llmSpan` calls (`captureMode=redacted` with secret/PII redaction, `AsyncLocalStorage`, `batchSize=200`) |
-| Uninstrumented baseline | `0.55 ms` |
-| SDK enqueue + edge redaction overhead | **`29.2 µs / span`** (`58.99 ms` total) |
-| End-to-end throughput (with 10 loopback HTTP batches) | **`9,484 spans / sec`** (`210.88 ms`, `0` dropped, `0` failed, `+9.18 MB` heap delta) |
-| Limitations | Measured against a loopback HTTP collector without PostgreSQL write latency, on a single Node.js event loop. |
+| Metric                                                | Measured Result                                                                                                  |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Environment                                           | Node `v22.23.1` · `win32 x64` · AMD Ryzen 5 7600 6-Core                                                          |
+| Workload                                              | `2,000` `llmSpan` calls (`captureMode=redacted` with secret/PII redaction, `AsyncLocalStorage`, `batchSize=200`) |
+| Uninstrumented baseline                               | `0.55 ms`                                                                                                        |
+| SDK enqueue + edge redaction overhead                 | **`29.2 µs / span`** (`58.99 ms` total)                                                                          |
+| End-to-end throughput (with 10 loopback HTTP batches) | **`9,484 spans / sec`** (`210.88 ms`, `0` dropped, `0` failed, `+9.18 MB` heap delta)                            |
+| Limitations                                           | Measured against a loopback HTTP collector without PostgreSQL write latency, on a single Node.js event loop.     |
 
 ---
 

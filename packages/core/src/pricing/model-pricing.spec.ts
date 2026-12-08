@@ -39,4 +39,31 @@ describe('Model pricing calculator', () => {
     expect(result.estimatedCostUsd).toBe(0);
     expect(result.pricingVersion).toBeNull();
   });
+
+  it('resolves pricing for gemini alias, anthropic claude-haiku-4, and deepseek-chat', () => {
+    const gemini = estimateSpanCost({
+      provider: 'gemini',
+      model: 'gemini-2.5-flash',
+      inputTokens: 100_000,
+      outputTokens: 50_000,
+    });
+    expect(gemini.estimatedCostUsd).toBeGreaterThan(0);
+    expect(gemini.pricingVersion).toBe(PRICING_CATALOG_VERSION);
+
+    const claude = estimateSpanCost({
+      provider: 'anthropic',
+      model: 'claude-haiku-4-5',
+      inputTokens: 100_000,
+      outputTokens: 50_000,
+    });
+    expect(claude.estimatedCostUsd).toBeGreaterThan(0);
+
+    const deepseek = estimateSpanCost({
+      provider: 'deepseek',
+      model: 'deepseek-chat',
+      inputTokens: 100_000,
+      outputTokens: 50_000,
+    });
+    expect(deepseek.estimatedCostUsd).toBeGreaterThan(0);
+  });
 });

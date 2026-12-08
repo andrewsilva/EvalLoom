@@ -97,9 +97,10 @@ export class OpenAiCompatibleAdapter implements LlmProviderAdapter {
     });
 
     if (!response.ok) {
+      const errorBody = (await response.text().catch(() => '')).slice(0, 240);
       throw new ProviderExecutionError(
         this.kind,
-        `Provider "${this.kind}" returned HTTP ${response.status}`,
+        `Provider "${this.kind}" returned HTTP ${response.status}${errorBody ? `: ${errorBody}` : ''}`,
         response.status
       );
     }

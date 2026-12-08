@@ -65,6 +65,16 @@ export default tseslint.config(
               ],
             },
             {
+              sourceTag: 'scope:worker',
+              onlyDependOnLibsWithTags: [
+                'scope:core',
+                'scope:contracts',
+                'scope:evaluations',
+                'scope:persistence',
+                'scope:providers',
+              ],
+            },
+            {
               sourceTag: 'scope:sdk',
               onlyDependOnLibsWithTags: ['scope:contracts'],
             },

@@ -1,8 +1,26 @@
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { loadApiConfig } from './config.js';
 import { createPostgresDependencies } from './container.js';
 
+function loadRootEnvFile(): void {
+  const currentDir = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    resolve(process.cwd(), '.env'),
+    resolve(currentDir, '..', '..', '..', '.env'),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      process.loadEnvFile(candidate);
+      return;
+    }
+  }
+}
+
 async function main(): Promise<void> {
+  loadRootEnvFile();
   const config = loadApiConfig();
 
   if (!config.databaseUrl) {
@@ -11,6 +29,7 @@ async function main(): Promise<void> {
 
   const dependencies = await createPostgresDependencies(config.databaseUrl, {
     runMigrationsOnStart: config.runMigrationsOnStart,
+    redisUrl: config.redisUrl,
   });
 
   const app = await createApp({

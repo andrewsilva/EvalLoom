@@ -17,6 +17,7 @@ import { registerAgentRoutes } from './routes/agents.routes.js';
 import { registerEvaluationRoutes } from './routes/evaluations.routes.js';
 import { registerExperimentRoutes } from './routes/experiments.routes.js';
 import { registerHealthRoutes } from './routes/health.routes.js';
+import { registerJobRoutes } from './routes/jobs.routes.js';
 import { registerProjectRoutes } from './routes/projects.routes.js';
 import { registerTelemetryRoutes } from './routes/telemetry.routes.js';
 
@@ -122,6 +123,12 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
   }
   if (options.dependencies.experimentService) {
     registerExperimentRoutes(app, options.dependencies.experimentService);
+  }
+  if (options.dependencies.jobQueue) {
+    registerJobRoutes(app, {
+      projectService: options.dependencies.projectService,
+      jobQueue: options.dependencies.jobQueue,
+    });
   }
 
   if (options.dependencies.close) {

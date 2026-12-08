@@ -46,6 +46,11 @@ export const ProjectExperimentParamsSchema = z.object({
   experimentId: z.string().uuid(),
 });
 
+export const ProjectJobParamsSchema = z.object({
+  projectId: z.string().uuid(),
+  jobId: z.string().trim().min(1).max(128),
+});
+
 export const ListRunsQuerySchema = z.object({
   datasetId: z.string().uuid().optional(),
 });

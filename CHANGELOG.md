@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Optional **Valkey 8 + BullMQ 6** async job queue & worker (`apps/worker`, `@evalloom/worker`, `docker-compose.yml` `valkey` service) for background execution of multi-variant experiments and large evaluations ([ADR-0011](docs/adr/0011-valkey-bullmq-async-worker-architecture.md)).
+- Async job endpoints in `@evalloom/api`: `POST /v1/projects/:projectId/experiments/async` (`202`), `POST /v1/projects/:projectId/evaluations/runs/async` (`202`), and project-isolated `GET /v1/projects/:projectId/jobs/:jobId`.
+
 ## [0.1.0] - 2026-12-08
 
 First end-to-end vertical release covering Phases 0–5: Observability, Evaluation Engine, Multi-Provider Cloud-vs-Local Experiments, Deterministic Safe Replay, LLM-as-a-Judge, and CI/CD Regression Gates.

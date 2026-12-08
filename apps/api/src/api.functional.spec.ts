@@ -2,6 +2,7 @@ import { AgentService, ProjectService, TelemetryService } from '@evalloom/core';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp, type CreateAppOptions } from './app.js';
+import { loadApiConfig } from './config.js';
 import {
   InMemoryAgentRepository,
   InMemoryApiKeyRepository,
@@ -565,5 +566,34 @@ describe('EvalLoom HTTP API — Functional Suite', () => {
     const limited = await rateLimitedApp.inject({ method: 'GET', url: '/health' });
     expect(limited.statusCode).toBe(429);
     expect(limited.json()).toMatchObject({ error: { code: 'RATE_LIMIT_EXCEEDED' } });
+  });
+
+  it('accepts already-parsed loadApiConfig() output in createApp without schema errors', async () => {
+    const parsedConfig = loadApiConfig({
+      NODE_ENV: 'test',
+      LOG_LEVEL: 'silent',
+      RUN_MIGRATIONS_ON_START: 'false',
+    });
+
+    const projects = new InMemoryProjectRepository();
+    const apiKeys = new InMemoryApiKeyRepository();
+    const agents = new InMemoryAgentRepository();
+    const telemetry = new InMemoryTelemetryRepository(agents);
+
+    const app = await createApp({
+      dependencies: {
+        projectService: new ProjectService({ projects, apiKeys }),
+        agentService: new AgentService({ projects, agents }),
+        telemetryService: new TelemetryService({ agents, telemetry }),
+        healthCheck: async () => true,
+      },
+      config: parsedConfig,
+      enableSwagger: false,
+      enableRateLimit: false,
+    });
+    appsToClose.push(app);
+
+    const res = await app.inject({ method: 'GET', url: '/health' });
+    expect(res.statusCode).toBe(200);
   });
 });

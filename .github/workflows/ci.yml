@@ -29,6 +29,15 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="valkey-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
 
     steps:
       - name: Checkout repository
@@ -63,6 +72,7 @@ jobs:
       - name: Run integration tests
         env:
           DATABASE_URL: postgresql://evalloom:evalloom_dev_password@localhost:5432/evalloom_test
+          REDIS_URL: redis://localhost:6379
         run: pnpm nx run-many -t test:integration --skip-nx-cache
 
   e2e:

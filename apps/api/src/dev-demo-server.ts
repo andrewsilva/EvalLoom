@@ -10,6 +10,7 @@ import {
 } from '@evalloom/core';
 import { createDefaultProviderRegistry } from '@evalloom/providers';
 import { createApp } from './app.js';
+import { InMemoryJobQueue } from './queue/job-queue.js';
 import {
   InMemoryAgentRepository,
   InMemoryApiKeyRepository,
@@ -102,6 +103,10 @@ async function main(): Promise<void> {
     projects,
     telemetry,
     llm: demoLlm,
+  });
+  const jobQueue = new InMemoryJobQueue({
+    evaluationService,
+    experimentService,
   });
 
   // Seed realistic sample project & executions through real domain use cases
@@ -424,6 +429,7 @@ async function main(): Promise<void> {
       evaluationService,
       experimentService,
       replayService,
+      jobQueue,
       healthCheck: async () => true,
     },
     config: {
